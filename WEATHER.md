@@ -9,6 +9,9 @@
 - 官方参考：https://dev.qweather.com/docs/api/weather/ 、https://dev.qweather.com/docs/api/geoapi/city-lookup/ 、https://dev.qweather.com/docs/configuration/authentication/ 。
 
 ## Personal build without key entry
-- Set repository Actions secret QWEATHER_API_KEY once, and keep the repository private for credential-bearing artifacts. The workflow generates Shared/BundledWeatherCredential.swift only in the runner. A public repository can build without a bundled credential; the workflow refuses a credential-bearing public build.
+- Set repository Actions secret QWEATHER_API_KEY once, and keep the repository private for credential-bearing artifacts. The workflow generates Shared/BundledWeatherCredential.swift only in the runner. A public repository can build without a bundled credential; the workflow omits bundled credentials from public builds.
 - The app and widget automatically prefer the bundled credential. Manual setup is retained for builds without a secret. App Group still governs sharing the selected city and cache; if unavailable, set a city on the widget, no key entry needed for the bundled build.
 - A bundled key can be recovered from an IPA. Do not distribute personal builds publicly.
+
+## 1.2.1 device fixes
+- Constrain weather detail and weather widget art to the available viewport width; extend detail landscape through the bottom safe area. Public CI builds omit any configured secret rather than failing. Widget renders an explicit configuration or error entry and retries when no data is available. Existing credentials remain on-device. Shared container behavior remains dependent on signing.

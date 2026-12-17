@@ -7,9 +7,12 @@ struct WeatherArtwork: View {
         let model = ChineseCalendarEngine.model(for: Date())
         let code = Int(condition?.code ?? "") ?? 0
         let snow = (400...499).contains(code)
-        ZStack {
+        GeometryReader { geometry in
+            ZStack {
             SongInkLandscapeView(assetCandidates: snow ? ["art_season_winter"] : model.artworkAssetCandidates,
                                  season: snow ? .winter : model.season, compact: compact)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+                .clipped()
                 .saturation((300...599).contains(code) ? 0.45 : 0.82)
                 .brightness((150...153).contains(code) ? -0.08 : 0)
             if (300...399).contains(code) || snow {
@@ -26,6 +29,9 @@ struct WeatherArtwork: View {
                     }
                 }.allowsHitTesting(false)
             }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
         }.allowsHitTesting(false)
     }
 }

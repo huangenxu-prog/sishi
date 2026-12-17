@@ -120,11 +120,21 @@ struct WeatherDetailView: View {
     @State private var attemptedStart = false
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            XuanPaperBackground()
-            WeatherArtwork(condition: model.snapshot?.current.condition, compact: false)
-                .frame(height: 265).clipped().opacity(0.7).ignoresSafeArea(edges: .bottom)
-            VStack(spacing: 0) {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .bottom) {
+                XuanPaperBackground()
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    WeatherArtwork(condition: model.snapshot?.current.condition, compact: false)
+                        .frame(width: width, height: min(geometry.size.height * 0.40 + geometry.safeAreaInsets.bottom, 340))
+                        .clipped()
+                        .opacity(0.7)
+                }
+                .frame(width: width, height: geometry.size.height + geometry.safeAreaInsets.bottom)
+                .offset(y: geometry.safeAreaInsets.bottom)
+                .allowsHitTesting(false)
+                VStack(spacing: 0) {
                 header
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
@@ -145,12 +155,22 @@ struct WeatherDetailView: View {
                                 Button("配置天候") { openSettings() }.buttonStyle(.bordered).tint(SiShiTheme.inkSecondary)
                             }.padding(.top, 75)
                         }
-                    }.padding(.horizontal, 27).padding(.top, 10).padding(.bottom, 90)
+                    }
+                    .frame(width: max(0, width - 48))
+                    .padding(.horizontal, 24)
+                    .padding(.top, 10)
+                    .padding(.bottom, 36)
                     .foregroundStyle(SiShiTheme.inkPrimary)
+                    .frame(width: width)
                 }
+                .frame(width: width)
                 .refreshable { await model.refresh(force: true) }
             }
+                .frame(width: width, height: geometry.size.height)
+            }
+            .frame(width: width, height: geometry.size.height)
         }
+        .background { SiShiTheme.paperBase.ignoresSafeArea() }
         .task {
             guard !attemptedStart else { return }
             attemptedStart = true
@@ -209,7 +229,10 @@ struct WeatherDetailView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .clipped()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func daily(_ s: WeatherSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -223,8 +246,10 @@ struct WeatherDetailView: View {
                     Text(day.daytime?.condition?.text ?? "—").font(SiShiTheme.songFont(size: 12)).lineLimit(1)
                     Spacer(minLength: 2)
                     Text(WeatherFormat.degrees(day.temperatureMin.value)).foregroundStyle(SiShiTheme.inkMuted)
-                    Capsule().fill(SiShiTheme.hairline).frame(width: 34, height: 3)
+                        .frame(width: 34, alignment: .trailing)
+                    Capsule().fill(SiShiTheme.hairline).frame(width: 30, height: 3)
                     Text(WeatherFormat.degrees(day.temperatureMax.value))
+                        .frame(width: 34, alignment: .trailing)
                 }.font(SiShiTheme.serifFont(size: 14))
             }
         }
@@ -235,7 +260,12 @@ struct WeatherDetailView: View {
                 .font(SiShiTheme.songFont(size: 11)).foregroundStyle(SiShiTheme.inkSecondary)
             ForEach(s.attributions, id: \.self) { value in
                 if let url = URL(string: value), url.scheme == "https" {
-                    Link(value, destination: url).font(.system(size: 9)).foregroundStyle(SiShiTheme.inkSecondary)
+                    Link(value, destination: url)
+                        .font(.system(size: 9))
+                        .foregroundStyle(SiShiTheme.inkSecondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.center)
                 } else { Text(value).font(.system(size: 10)).foregroundStyle(SiShiTheme.inkSecondary) }
             }
         }.frame(maxWidth: .infinity)

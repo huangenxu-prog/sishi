@@ -36,9 +36,10 @@ jobs:
           import os, re
           from pathlib import Path
           key = os.environ.get("QWEATHER_API_KEY", "").strip()
+          if key and os.environ.get("REPOSITORY_PRIVATE", "").lower() != "true":
+              print("::notice::Public build: bundled credential omitted; existing on-device credentials remain usable.")
+              key = ""
           if key:
-              if os.environ.get("REPOSITORY_PRIVATE", "").lower() != "true":
-                  raise SystemExit("Refusing to publish an IPA with a bundled API key from a public repository. Make the repository private first.")
               if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key):
                   raise SystemExit("Invalid QWEATHER_API_KEY format")
           else:

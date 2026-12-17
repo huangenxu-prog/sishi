@@ -20,7 +20,11 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         let settings = WeatherStorage.settings()
         let manual = configuration.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cached = manual.isEmpty ? WeatherStorage.cached(settings.place) : nil
-        return .init(date: Date(), snapshot: cached, message: cached == nil ? "打开四时配置" : nil)
+        if context.isPreview || cached != nil {
+            return .init(date: Date(), snapshot: cached, message: cached == nil ? "打开四时配置" : nil)
+        }
+        return await timeline(for: configuration, in: context).entries.first
+            ?? .init(date: Date(), snapshot: nil, message: "打开四时配置")
     }
     func timeline(for configuration: WeatherWidgetIntent, in context: Context) async -> Timeline<WeatherWidgetEntry> {
         let settings = WeatherStorage.settings()
@@ -30,6 +34,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         var place = settings.place
         var message: String?
         var result: WeatherSnapshot?
+        // Always finish with an explicit entry, even when configuration or network is unavailable.
         do {
             guard !key.isEmpty else { throw WeatherFailure.missingKey }
             if !city.isEmpty {
@@ -46,18 +51,27 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
             result = try await QWeatherService.shared.weather(place: place, key: key)
         } catch {
             result = city.isEmpty || place?.name == city ? WeatherStorage.cached(place) : nil
-            message = result == nil ? "打开四时配置" : "缓存"
+            if result != nil {
+                message = "缓存"
+            } else if key.isEmpty || place == nil {
+                message = "长按设置天候"
+            } else {
+                message = "天气暂不可用"
+            }
         }
         let now = Date()
-        return Timeline(entries: [.init(date: now, snapshot: result, message: message)], policy: .after(now.addingTimeInterval(3600)))
+        return Timeline(entries: [.init(date: now, snapshot: result, message: message)], policy: .after(now.addingTimeInterval(result == nil ? 900 : 3600)))
     }
 }
 struct WeatherWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: WeatherWidgetEntry
     var body: some View {
+        GeometryReader { geometry in
         ZStack(alignment: .bottom) {
-            WeatherArtwork(condition: entry.snapshot?.current.condition, compact: true).frame(height: family == .systemSmall ? 50 : 78).clipped().opacity(0.85)
+            WeatherArtwork(condition: entry.snapshot?.current.condition, compact: true)
+                .frame(width: geometry.size.width, height: family == .systemSmall ? 50 : 78)
+                .clipped().opacity(0.85)
             if let s = entry.snapshot {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -97,6 +111,9 @@ struct WeatherWidgetView: View {
                     Text("和风天气").font(.system(size: 10)).foregroundStyle(SiShiTheme.inkMuted)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
+        }
+        .frame(width: geometry.size.width, height: geometry.size.height)
+        .clipped()
         }
         .foregroundStyle(SiShiTheme.inkPrimary)
         .widgetURL(URL(string: "sishi://weather"))

@@ -88,7 +88,7 @@ enum WeatherStorage {
     }
     static func settings() -> WeatherSettings {
         var value = WeatherSettings()
-        if let data = defaults.data(forKey: "weather.settings"),
+        if let data = defaults.data(forKey: "weather.settings") ?? UserDefaults.standard.data(forKey: "weather.settings"),
            let saved = try? JSONDecoder().decode(WeatherSettings.self, from: data) {
             value = saved
         }
@@ -98,7 +98,10 @@ enum WeatherStorage {
         return value
     }
     static func save(_ value: WeatherSettings) {
-        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: "weather.settings") }
+        if let data = try? JSONEncoder().encode(value) {
+            defaults.set(data, forKey: "weather.settings")
+            UserDefaults.standard.set(data, forKey: "weather.settings")
+        }
     }
     static func cached(_ place: WeatherPlace?) -> WeatherSnapshot? {
         guard let place, let data = defaults.data(forKey: "weather.cache."+place.id),
