@@ -16,12 +16,23 @@ targets:
     dependencies:
       - target: SiShiWidget
         embed: true
+    info:
+      path: SiShi/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.sishi.calendar
+            CFBundleURLSchemes: [sishi]
+        NSLocationWhenInUseUsageDescription: "用于查询当前位置的天气，仅在打开天候时使用。"
+    entitlements:
+      path: SiShi/SiShi.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.sishi.calendar]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sishi.calendar
         PRODUCT_NAME: SiShi
-        MARKETING_VERSION: "1.1.0"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.2.0"
+        CURRENT_PROJECT_VERSION: "3"
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "四时"
@@ -42,6 +53,10 @@ targets:
       - path: SiShiWidget
       - path: Shared
       - path: SiShi/Assets.xcassets
+    entitlements:
+      path: SiShiWidget/SiShiWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.sishi.calendar]
     info:
       path: SiShiWidget/Info.plist
       properties:
@@ -57,8 +72,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sishi.calendar.widget
         PRODUCT_NAME: SiShiWidget
-        MARKETING_VERSION: "1.1.0"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.2.0"
+        CURRENT_PROJECT_VERSION: "3"
         SWIFT_VERSION: "5.9"
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES

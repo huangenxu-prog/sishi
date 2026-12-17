@@ -1,0 +1,9 @@
+# 四时 · 天候
+- 和风天气 Weather v1 (current, hourly, daily), GeoAPI v2. HTTPS + X-QW-Api-Key.
+- 首次点击天气小组件或日历右下角菜单“天候”，配置 API Key，定位或查找城市。
+- API Key 不在源码、构建日志和 IPA 预置配置中。用户输入后保存在本地设置。
+- App Group group.com.sishi.calendar 共享城市、凭据与天气缓存；正式签名需支持该组。若个人侧载签名不支持 App Group，App 可单独运行；长按天候 Widget 编辑，填写独立城市与 API Key，使用自己的缓存。若签名工具拒绝 App Group entitlement，可在签名时去掉该组权限，但需要手动配置 Widget。不要修改原日历 Widget。
+- 请求按地点缓存 30 分钟，Widget 建议每小时刷新（系统最终决定），手动刷新可重新请求。无网络时保留上次成功数据并标记缓存。
+- 原日历画面及小组件不改，仅新增原有折叠菜单的“天候”入口和 Widget 深度链接。天气画面复用现有画作与主题，按晴雨雪夜调整色调或叠加细节；未生成独立天气画作。
+- 不调用收费的海洋、热带气旋、辐照接口。API Key 日限额可能于 2027 年发生变化。
+- 官方参考：https://dev.qweather.com/docs/api/weather/ 、https://dev.qweather.com/docs/api/geoapi/city-lookup/ 、https://dev.qweather.com/docs/configuration/authentication/ 。

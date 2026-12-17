@@ -212,6 +212,16 @@ struct CalendarPageView: View {
                                     .padding(.leading, 12)
                                 }
 
+                                Button("天候") {
+                                    withAnimation(.easeInOut(duration: 0.22)) {
+                                        showCapsuleMenu = false
+                                    }
+                                    NotificationCenter.default.post(name: Notification.Name("sishi.openWeather"), object: nil)
+                                }
+                                .font(SiShiTheme.songFont(size: 13, weight: .regular))
+                                .foregroundStyle(SiShiTheme.inkPrimary)
+                                .padding(.leading, model.isToday ? 12 : 4)
+
                                 Button("择日") {
                                     withAnimation(.easeInOut(duration: 0.22)) {
                                         showCapsuleMenu = false

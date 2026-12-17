@@ -177,12 +177,20 @@ struct SiShiWidgetEntryView: View {
 }
 
 @main
+struct SiShiWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        SiShiWidget()
+        SiShiWeatherWidget()
+    }
+}
+
 struct SiShiWidget: Widget {
     let kind: String = "SiShiWidget"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SiShiProvider()) { entry in
             SiShiWidgetEntryView(entry: entry)
+                .widgetURL(URL(string: "sishi://calendar"))
                 .containerBackground(for: .widget) {
                     XuanPaperBackground()
                 }

@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var currentDate: Date = Calendar.current.startOfDay(for: Date())
     @State private var navigationTrigger = UUID()
     @State private var showDatePickerSheet = false
+    @State private var showWeather = false
     @State private var tempPickedDate: Date = Date()
 
     var body: some View {
@@ -35,6 +36,21 @@ struct ContentView: View {
             // The page controller must reach the physical bottom edge;
             // its SwiftUI page keeps the date and menu inside the safe area.
             .ignoresSafeArea(edges: .bottom)
+        }
+        .onOpenURL { url in
+            guard url.scheme == "sishi" else { return }
+            if url.host == "weather" {
+                showDatePickerSheet = false
+                showWeather = true
+            } else if url.host == "calendar" {
+                showWeather = false
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("sishi.openWeather"))) { _ in
+            showWeather = true
+        }
+        .fullScreenCover(isPresented: $showWeather) {
+            WeatherDetailView()
         }
         .sheet(isPresented: $showDatePickerSheet) {
             NavigationStack {
