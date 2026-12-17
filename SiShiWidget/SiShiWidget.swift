@@ -181,7 +181,7 @@ struct SiShiWidgetBundle: WidgetBundle {
     var body: some Widget {
         SiShiWidget()
         SiShiLiveWeatherWidget()
-        SiShiWeatherWidget()
+        SiShiCombinedWeatherWidget()
     }
 }
 

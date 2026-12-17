@@ -25,3 +25,8 @@
 - Public CI produces a generic unsigned IPA without any credential. After downloading, a private packaging step can place SiShiPersonalWeather.plist with string APIKey and DefaultCity into both the app and widget bundle, before the user signs the IPA. Do not upload this personal IPA publicly.
 - The default static widget can resolve its packaged city and fetch directly using the packaged key, without App Groups. Its independently cached location is used on subsequent refreshes. This city is a fixed initial fallback, not device geolocation. Shared settings, if legitimately available, still take precedence. The main app retains its normal location flow.
 - The device must still accept the final app and widget signatures. This change does not bypass provisioning checks or establish that a particular resigning tool supports extensions.
+
+## 1.3.0
+- Preserve calendar widget kind and both existing sizes. Small Tianhou and new medium combined widget share an independent static timeline provider. Retire the redundant editable weather widget from the bundle.
+- Request widget location using NSWidgetWantsLocation and isAuthorizedForWidgetUpdates, with a 4-second timeout. App must first have location authorization and user must allow widget location. Fallback uses last independently resolved location or packaged default, explicitly labeled. No additional signing entitlements or shared credential requirement.
+- Keep the successful 1.2.5 personal plist injection and existing bundle identifiers. Device location behavior and visuals require physical device acceptance.

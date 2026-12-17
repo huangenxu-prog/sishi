@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 import AppIntents
+import CoreLocation
 
 struct WeatherWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "天候设置"
@@ -66,64 +67,105 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 }
 struct WeatherWidgetView: View {
-    @Environment(\.widgetFamily) private var family
     let entry: WeatherWidgetEntry
     var body: some View {
         GeometryReader { geometry in
-        ZStack(alignment: .bottom) {
-            WeatherArtwork(condition: entry.snapshot?.current.condition, compact: true)
-                .frame(width: geometry.size.width, height: family == .systemSmall ? 50 : 78)
-                .clipped().opacity(0.85)
-            if let s = entry.snapshot {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(s.place.name).font(SiShiTheme.songFont(size: 13)).lineLimit(1)
-                        HStack(spacing: 7) {
-                            Text(WeatherFormat.degrees(s.current.temperature.value)).font(SiShiTheme.serifFont(size: 42)).minimumScaleFactor(0.6).lineLimit(1)
-                            Image(systemName: s.current.condition.symbol).font(.system(size: 18, weight: .light))
-                        }
-                        Text(s.current.condition.text).font(SiShiTheme.songFont(size: 12)).lineLimit(1)
-                        if let day = s.daily.days.first {
-                            Text("最高 \(WeatherFormat.degrees(day.temperatureMax.value))  最低 \(WeatherFormat.degrees(day.temperatureMin.value))").font(SiShiTheme.songFont(size: 10)).lineLimit(1).minimumScaleFactor(0.75)
-                        }
-                        Spacer(minLength: 0)
-                        Text((s.stale || entry.message != nil ? "缓存 · " : "") + "和风天气 " + WeatherFormat.hour(s.current.validTime))
-                            .font(.system(size: 8)).foregroundStyle(SiShiTheme.inkSecondary).lineLimit(1).minimumScaleFactor(0.75)
-                        ForEach(s.attributions.filter { URL(string: $0)?.scheme != "https" }, id: \.self) {
-                            Text($0).font(.system(size: 7)).foregroundStyle(SiShiTheme.inkSecondary).lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if family == .systemMedium {
-                        Rectangle().fill(SiShiTheme.hairline).frame(width: 0.6, height: 92)
-                        HStack(spacing: 8) {
-                            ForEach(Array(s.hourly.hours.prefix(4).enumerated()), id: \.offset) { item in
-                                VStack(spacing: 8) {
-                                    Text(WeatherFormat.hour(item.element.forecastTime)).font(SiShiTheme.serifFont(size: 10))
-                                    Image(systemName: item.element.condition.symbol).font(.system(size: 16, weight: .light))
-                                    Text(WeatherFormat.degrees(item.element.temperature.value)).font(SiShiTheme.serifFont(size: 15))
-                                }
-                            }
-                        }.frame(maxWidth: .infinity)
-                    }
-                }.padding(12)
-            } else {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("天候").font(SiShiTheme.songFont(size: 18)).tracking(3)
-                    Spacer()
-                    Text(entry.message ?? "打开四时配置").font(SiShiTheme.songFont(size: 13))
-                    Text("和风天气").font(.system(size: 10)).foregroundStyle(SiShiTheme.inkMuted)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
-                    .unredacted()
+            ZStack(alignment: .bottom) {
+                WeatherArtwork(condition: entry.snapshot?.current.condition, compact: true)
+                    .frame(width: geometry.size.width, height: 52).clipped().opacity(0.85)
+                WeatherWidgetPanel(entry: entry)
+                    .padding(14)
             }
-        }
-        .frame(width: geometry.size.width, height: geometry.size.height)
-        .clipped()
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
         }
         .foregroundStyle(SiShiTheme.inkPrimary)
         .widgetURL(URL(string: "sishi://weather"))
     }
 }
+
+private struct WeatherWidgetPanel: View {
+    let entry: WeatherWidgetEntry
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let s = entry.snapshot {
+                HStack(spacing: 3) {
+                    Text(s.place.name + " · 天候").font(SiShiTheme.songFont(size: 11.5)).tracking(0.5)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 1)
+                HStack(alignment: .center, spacing: 3) {
+                    Text(WeatherFormat.degrees(s.current.temperature.value))
+                        .font(SiShiTheme.serifFont(size: 56)).lineLimit(1).minimumScaleFactor(0.52)
+                        .layoutPriority(1)
+                    Spacer(minLength: 1)
+                    VStack(spacing: 4) {
+                        Image(systemName: s.current.condition.symbol).font(.system(size: 21, weight: .light))
+                        Text(s.current.condition.text).font(SiShiTheme.songFont(size: 12))
+                            .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    }.foregroundStyle(SiShiTheme.inkSecondary)
+                }
+                if let day = s.daily.days.first {
+                    Text("最高 \(WeatherFormat.degrees(day.temperatureMax.value))  最低 \(WeatherFormat.degrees(day.temperatureMin.value))")
+                        .font(SiShiTheme.songFont(size: 10.5)).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(SiShiTheme.inkSecondary)
+                }
+                Spacer(minLength: 1)
+                Text((entry.message.map { $0 + " · " } ?? (s.stale ? "缓存 · " : "")) + "和风天气 " + WeatherFormat.hour(s.current.validTime))
+                    .font(SiShiTheme.songFont(size: 8)).lineLimit(1).minimumScaleFactor(0.65)
+                    .foregroundStyle(SiShiTheme.inkMuted)
+                ForEach(s.attributions.filter { URL(string: $0)?.scheme != "https" }, id: \.self) {
+                    Text($0).font(.system(size: 7)).lineLimit(1)
+                }
+            } else {
+                Text("天候").font(SiShiTheme.songFont(size: 15)).tracking(2)
+                Spacer()
+                Text(entry.message ?? "等待天气更新").font(SiShiTheme.songFont(size: 12))
+                    .foregroundStyle(SiShiTheme.inkSecondary)
+                Text("和风天气").font(SiShiTheme.songFont(size: 9)).foregroundStyle(SiShiTheme.inkMuted)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+struct CombinedWeatherWidgetView: View {
+    let entry: WeatherWidgetEntry
+    var body: some View {
+        let model = ChineseCalendarEngine.model(for: entry.date, referenceNow: entry.date)
+        GeometryReader { geometry in
+            ZStack(alignment: .bottom) {
+                WeatherArtwork(condition: entry.snapshot?.current.condition, compact: false)
+                    .frame(width: geometry.size.width, height: 65).clipped().opacity(0.85)
+                HStack(spacing: 0) {
+                    VStack(spacing: 3) {
+                        Text(model.monthWeekdayString).font(SiShiTheme.songFont(size: 12.5)).tracking(1)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        Text(model.dayNumberString).font(SiShiTheme.serifFont(size: 62))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        HStack(spacing: 4) {
+                            Text(model.lunarDateString).font(SiShiTheme.songFont(size: 11))
+                            SeasonSealView(season: model.season, size: 14)
+                        }
+                        Text(model.shichenKeString).font(SiShiTheme.songFont(size: 10.5))
+                            .foregroundStyle(SiShiTheme.inkMuted).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, 5)
+                    Rectangle().fill(SiShiTheme.hairline).frame(width: 0.6, height: min(112, geometry.size.height * 0.76))
+                    WeatherWidgetPanel(entry: entry).padding(.leading, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.padding(.horizontal, 12).padding(.vertical, 12)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+        }
+        .foregroundStyle(SiShiTheme.inkPrimary)
+        .widgetURL(URL(string: "sishi://weather"))
+    }
+}
+
 struct SiShiWeatherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "SiShiWeather", intent: WeatherWidgetIntent.self, provider: WeatherWidgetProvider()) { entry in
@@ -139,14 +181,64 @@ struct SiShiWeatherWidget: Widget {
 
 // The default weather widget uses the same non-AppIntent lifecycle as the
 // calendar widget. The original configurable widget remains a fallback.
+// Each location request is bounded so WidgetKit always receives a timeline.
+@MainActor
+private final class WidgetLocationRequest: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var continuation: CheckedContinuation<CLLocation?, Never>?
+    private var timeout: Task<Void, Never>?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+    }
+
+    func locate() async -> CLLocation? {
+        guard manager.isAuthorizedForWidgetUpdates else { return nil }
+        return await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            timeout = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled else { return }
+                self?.finish(nil)
+            }
+            manager.requestLocation()
+        }
+    }
+
+    private func finish(_ location: CLLocation?) {
+        guard let pending = continuation else { return }
+        continuation = nil
+        timeout?.cancel()
+        timeout = nil
+        manager.stopUpdatingLocation()
+        pending.resume(returning: location)
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let location = locations.last
+        Task { @MainActor in
+            guard let location, location.horizontalAccuracy >= 0,
+                  abs(location.timestamp.timeIntervalSinceNow) < 900 else {
+                self.finish(nil)
+                return
+            }
+            self.finish(location)
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.finish(nil) }
+    }
+}
+
 struct LiveWeatherProvider: TimelineProvider {
     private func cachedEntry() -> WeatherWidgetEntry {
         let settings = WeatherStorage.settings()
-        let place = settings.place ?? WeatherStorage.personalPlace()
+        let place = WeatherStorage.personalPlace() ?? settings.place
         let cached = WeatherStorage.cached(place)
-        let message: String? = cached != nil ? nil : (!BundledWeatherCredential.defaultCity.isEmpty
-            ? "等待天气更新" : "打开四时同步")
-        return .init(date: Date(), snapshot: cached, message: message)
+        return .init(date: Date(), snapshot: cached, message: cached == nil ? "等待天气更新" : nil)
     }
     func placeholder(in context: Context) -> WeatherWidgetEntry {
         .init(date: Date(), snapshot: nil, message: "等待天气更新")
@@ -155,46 +247,77 @@ struct LiveWeatherProvider: TimelineProvider {
         completion(cachedEntry())
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherWidgetEntry>) -> Void) {
-        let entry = cachedEntry()
         let settings = WeatherStorage.settings()
-        if let saved = entry.snapshot, Date().timeIntervalSince(saved.fetchedAt) < 1800 {
-            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(1800))))
-            return
-        }
+        let entry = cachedEntry()
         guard !settings.key.isEmpty else {
-            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(900))))
+            completion(makeTimeline(entry, retry: true))
             return
         }
         Task {
-            var place = settings.place ?? WeatherStorage.personalPlace()
-            do {
-                if place == nil, !BundledWeatherCredential.defaultCity.isEmpty {
-                    place = try await QWeatherService.shared.lookup(BundledWeatherCredential.defaultCity, key: settings.key).first
-                    if let place { WeatherStorage.savePersonalPlace(place) }
+            let locationRequest = await WidgetLocationRequest()
+            let location = await locationRequest.locate()
+            var place = WeatherStorage.personalPlace() ?? settings.place
+            var message: String? = "上次位置"
+            if let location {
+                let coordinate = location.coordinate
+                let query = String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), coordinate.longitude, coordinate.latitude)
+                if let resolved = try? await QWeatherService.shared.lookup(query, key: settings.key).first {
+                    place = resolved
+                    WeatherStorage.savePersonalPlace(resolved)
+                    message = nil
                 }
-                guard let place else { throw WeatherFailure.missingPlace }
+            }
+            if place == nil, !BundledWeatherCredential.defaultCity.isEmpty {
+                place = try? await QWeatherService.shared.lookup(BundledWeatherCredential.defaultCity, key: settings.key).first
+                message = "预设"
+            }
+            guard let place else {
+                completion(makeTimeline(.init(date: Date(), snapshot: nil, message: "请允许定位"), retry: true))
+                return
+            }
+            do {
                 let result = try await QWeatherService.shared.weather(place: place, key: settings.key)
-                let now = Date()
-                completion(Timeline(entries: [.init(date: now, snapshot: result, message: nil)],
-                                    policy: .after(now.addingTimeInterval(3600))))
+                completion(makeTimeline(.init(date: Date(), snapshot: result, message: message), retry: false))
             } catch {
-                let now = Date()
                 let cached = WeatherStorage.cached(place)
-                completion(Timeline(entries: [.init(date: now, snapshot: cached,
-                                                    message: cached == nil ? "天气暂不可用" : "缓存")],
-                                    policy: .after(now.addingTimeInterval(900))))
+                completion(makeTimeline(.init(date: Date(), snapshot: cached, message: cached == nil ? "天气暂不可用" : "缓存"), retry: true))
             }
         }
     }
+    private func makeTimeline(_ entry: WeatherWidgetEntry, retry: Bool) -> Timeline<WeatherWidgetEntry> {
+        let calendar = Calendar.current
+        let interval = retry ? 900.0 : 1800.0
+        let end = entry.date.addingTimeInterval(interval)
+        let minute = calendar.component(.minute, from: entry.date)
+        let next = calendar.date(byAdding: .minute, value: 15 - minute % 15, to: calendar.dateInterval(of: .minute, for: entry.date)?.start ?? entry.date) ?? end
+        var entries = [entry]
+        if next < end {
+            entries.append(.init(date: next, snapshot: entry.snapshot, message: entry.message))
+        }
+        return Timeline(entries: entries, policy: .after(end))
+    }
 }
+
 struct SiShiLiveWeatherWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "SiShiWeatherLive", provider: LiveWeatherProvider()) { entry in
             WeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
         }
+        .configurationDisplayName("天候")
+        .description("自动定位的宋式天气小组件。")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
+struct SiShiCombinedWeatherWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "SiShiWeatherCombined", provider: LiveWeatherProvider()) { entry in
+            CombinedWeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
+        }
         .configurationDisplayName("四时 · 天候")
-        .description("自动跟随四时天气页面的城市与数据。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("一卷山水，左观岁月，右知冷暖。")
+        .supportedFamilies([.systemMedium])
         .contentMarginsDisabled()
     }
 }

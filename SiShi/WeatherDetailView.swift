@@ -23,6 +23,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     }
     private func reloadWeatherWidgets() {
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
     }
     func configure(key: String) {
@@ -310,9 +311,10 @@ struct WeatherDetailView: View {
                 }
                 Section("天气小组件") {
                     if !BundledWeatherCredential.defaultCity.isEmpty {
-                        Text("个人安装包 · 天气小组件独立查询 " + BundledWeatherCredential.defaultCity + "，不依赖共享权限。").font(.footnote)
+                        Text("个人安装包 · 天气小组件自动定位，定位不可用时显示上次位置或预设城市。").font(.footnote)
                         Button("刷新天气小组件") {
                             WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
                             Task { await model.refresh(force: true) }
                         }
                     } else if WeatherStorage.sharedAvailable {
@@ -321,6 +323,7 @@ struct WeatherDetailView: View {
                             WeatherStorage.save(model.settings)
                             if let cached = model.snapshot { WeatherStorage.save(cached) }
                             WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
                             WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
                             Task { await model.refresh(force: true) }
                         }
