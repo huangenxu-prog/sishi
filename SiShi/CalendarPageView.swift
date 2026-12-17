@@ -6,6 +6,8 @@ struct CalendarPageView: View {
     let onReturnTodayTap: () -> Void
 
     @State private var showCapsuleMenu = false
+    @State private var showSwipeHint = false
+    @AppStorage("sishi.hasSeenSwipeHint") private var hasSeenSwipeHint = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -20,16 +22,22 @@ struct CalendarPageView: View {
             XuanPaperBackground()
 
             // Bottom ink-wash artwork (Festival > 24 Solar Term > Season)
-            VStack {
-                Spacer()
-                SongInkLandscapeView(
-                    assetCandidates: model.artworkAssetCandidates,
-                    season: model.season,
-                    compact: false
-                )
-                .frame(height: 230)
+            GeometryReader { geometry in
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    SongInkLandscapeView(
+                        assetCandidates: model.artworkAssetCandidates,
+                        season: model.season,
+                        compact: false
+                    )
+                    .frame(width: geometry.size.width,
+                           height: min(geometry.size.height * 0.42, 320))
+                    .clipped()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
 
             // Main content respects top Dynamic Island safe area cleanly
             VStack(spacing: 0) {
@@ -167,10 +175,14 @@ struct CalendarPageView: View {
 
                 // 4. Bottom Whisper Hint & Expandable Capsule Menu
                 ZStack {
-                    Text("— 左右滑动 翻阅四时 —")
-                        .font(SiShiTheme.songFont(size: 11, weight: .regular))
-                        .tracking(1.5)
-                        .foregroundStyle(SiShiTheme.inkMuted.opacity(0.85))
+                    if showSwipeHint {
+                        Text("— 左右滑动 翻阅四时 —")
+                            .font(SiShiTheme.songFont(size: 11, weight: .regular))
+                            .tracking(1.5)
+                            .foregroundStyle(SiShiTheme.inkMuted.opacity(0.85))
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
 
                     HStack {
                         Spacer()
@@ -223,6 +235,20 @@ struct CalendarPageView: View {
                     .padding(.horizontal, 24)
                 }
                 .padding(.bottom, 8)
+            }
+        }
+        .task(id: model.isToday) {
+            guard model.isToday, !hasSeenSwipeHint else { return }
+            showSwipeHint = true
+            hasSeenSwipeHint = true
+            do {
+                try await Task.sleep(for: .seconds(4))
+            } catch {
+                showSwipeHint = false
+                return
+            }
+            withAnimation(.easeOut(duration: 0.3)) {
+                showSwipeHint = false
             }
         }
     }

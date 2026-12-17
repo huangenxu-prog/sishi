@@ -32,6 +32,9 @@ struct ContentView: View {
                     navigationTrigger = UUID()
                 }
             )
+            // The page controller must reach the physical bottom edge;
+            // its SwiftUI page keeps the date and menu inside the safe area.
+            .ignoresSafeArea(edges: .bottom)
         }
         .sheet(isPresented: $showDatePickerSheet) {
             NavigationStack {
