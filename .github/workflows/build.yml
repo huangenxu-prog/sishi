@@ -20,6 +20,13 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Validate daily poetry
+        env:
+          TZ: Asia/Shanghai
+        run: |
+          swiftc Shared/ChineseCalendarEngine.swift Shared/PoemLibrary.swift Shared/SeasonalPoems.swift Shared/SummerPoems.swift Tests/PoetryRegression.swift -o /tmp/sishi-poetry-test
+          /tmp/sishi-poetry-test
+
       - name: Generate Xcode Project
         run: xcodegen generate
 

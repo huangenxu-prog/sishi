@@ -43,9 +43,20 @@ public enum TraditionalFestival: String, CaseIterable, Sendable {
 }
 
 public struct DailyPoem: Sendable {
-    public let line1: String
-    public let line2: String
+    public let lines: [String]
     public let attribution: String
+
+    public init(lines: [String], attribution: String) {
+        self.lines = lines
+        self.attribution = attribution
+    }
+
+    public init(line1: String, line2: String, attribution: String) {
+        self.init(lines: [line1, line2], attribution: attribution)
+    }
+
+    public var line1: String { lines.first ?? "" }
+    public var line2: String { lines.dropFirst().first ?? "" }
 }
 
 public struct SiShiDayModel: Sendable {
@@ -318,7 +329,13 @@ public enum ChineseCalendarEngine {
         let keIdx = min(7, max(0, minutesInShichen / 15))
         let shichenKeString = "\(branches[hourBranchIdx])时\(keNames[keIdx])"
 
-        let poem = PoemLibrary.poem(festival: festival, solarTerm: solarTermName, dayOffset: abs(dayDiff))
+        let poem = PoemLibrary.poem(
+            festival: festival,
+            solarTerm: currentTerm.date == startOfDay ? solarTermName : nil,
+            season: season,
+            date: startOfDay,
+            calendar: gregorian
+        )
 
         return SiShiDayModel(
             date: date,

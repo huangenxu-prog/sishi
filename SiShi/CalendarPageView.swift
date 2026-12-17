@@ -16,6 +16,29 @@ struct CalendarPageView: View {
         }
     }
 
+    private func poeticSection(model: SiShiDayModel, fontSize: CGFloat, spacing: CGFloat, top: CGFloat) -> some View {
+        VStack(spacing: spacing) {
+            ForEach(Array(model.poem.lines.enumerated()), id: \.offset) { entry in
+                Text(entry.element)
+                    .font(SiShiTheme.songFont(size: fontSize, weight: .regular))
+                    .tracking(2)
+                    .foregroundStyle(SiShiTheme.inkPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            Text(model.poem.attribution)
+                .font(SiShiTheme.songFont(size: 13, weight: .regular))
+                .tracking(1.2)
+                .foregroundStyle(SiShiTheme.inkMuted)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.75)
+                .padding(.top, 3)
+        }
+        .padding(.top, top)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     @ViewBuilder
     private func pageContent(model: SiShiDayModel) -> some View {
         ZStack(alignment: .bottom) {
@@ -31,7 +54,7 @@ struct CalendarPageView: View {
                         compact: false
                     )
                     .frame(width: geometry.size.width,
-                           height: min(geometry.size.height * 0.42, 320))
+                           height: min(geometry.size.height * 0.50, 420))
                     .clipped()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -151,27 +174,16 @@ struct CalendarPageView: View {
                     .frame(height: 0.6)
                     .padding(.horizontal, 28)
 
-                // 3. Bottom Poetic Section
-                VStack(spacing: 8) {
-                    Text(model.poem.line1)
-                        .font(SiShiTheme.songFont(size: 22, weight: .regular))
-                        .tracking(2)
-                        .foregroundStyle(SiShiTheme.inkPrimary)
-
-                    Text(model.poem.line2)
-                        .font(SiShiTheme.songFont(size: 22, weight: .regular))
-                        .tracking(2)
-                        .foregroundStyle(SiShiTheme.inkPrimary)
-
-                    Text(model.poem.attribution)
-                        .font(SiShiTheme.songFont(size: 13, weight: .regular))
-                        .tracking(1.2)
-                        .foregroundStyle(SiShiTheme.inkMuted)
-                        .padding(.top, 3)
+                // 3. Poem and landscape share one continuous lower panel.
+                // Keep the date block unchanged; compact screens can reduce spacing.
+                ViewThatFits(in: .vertical) {
+                    poeticSection(model: model, fontSize: 22, spacing: 8, top: 43)
+                    poeticSection(model: model, fontSize: 19, spacing: 5, top: 22)
+                    poeticSection(model: model, fontSize: 17, spacing: 3, top: 12)
                 }
-                .padding(.top, 28)
+                .padding(.horizontal, 26)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 // 4. Bottom Whisper Hint & Expandable Capsule Menu
                 ZStack {
