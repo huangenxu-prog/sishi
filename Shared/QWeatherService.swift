@@ -81,14 +81,23 @@ struct WeatherSettings: Codable, Sendable {
 }
 enum WeatherStorage {
     static let group = "group.com.sishi.calendar"
-    static var sharedAvailable: Bool { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil }
+    static var sharedContainer: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
+    static var sharedAvailable: Bool { sharedContainer != nil }
+    private static func readShared(_ name: String) -> Data? {
+        guard let url = sharedContainer?.appendingPathComponent(name) else { return nil }
+        return try? Data(contentsOf: url)
+    }
+    private static func writeShared(_ data: Data, _ name: String) {
+        guard let url = sharedContainer?.appendingPathComponent(name) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
     static var defaults: UserDefaults {
         if sharedAvailable, let d = UserDefaults(suiteName: group) { return d }
         return .standard
     }
     static func settings() -> WeatherSettings {
         var value = WeatherSettings()
-        if let data = defaults.data(forKey: "weather.settings") ?? UserDefaults.standard.data(forKey: "weather.settings"),
+        if let data = readShared("weather-settings.json") ?? defaults.data(forKey: "weather.settings") ?? UserDefaults.standard.data(forKey: "weather.settings"),
            let saved = try? JSONDecoder().decode(WeatherSettings.self, from: data) {
             value = saved
         }
@@ -101,16 +110,22 @@ enum WeatherStorage {
         if let data = try? JSONEncoder().encode(value) {
             defaults.set(data, forKey: "weather.settings")
             UserDefaults.standard.set(data, forKey: "weather.settings")
+            writeShared(data, "weather-settings.json")
         }
     }
     static func cached(_ place: WeatherPlace?) -> WeatherSnapshot? {
-        guard let place, let data = defaults.data(forKey: "weather.cache."+place.id),
+        guard let place, let data = readShared("weather-last.json").flatMap({ raw in
+                  (try? JSONDecoder().decode(WeatherSnapshot.self, from: raw))?.place.id == place.id ? raw : nil
+              }) ?? defaults.data(forKey: "weather.cache."+place.id),
               let value = try? JSONDecoder().decode(WeatherSnapshot.self, from: data),
               value.place.id == place.id else { return nil }
         return value
     }
     static func save(_ value: WeatherSnapshot) {
-        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: "weather.cache."+value.place.id) }
+        if let data = try? JSONEncoder().encode(value) {
+            defaults.set(data, forKey: "weather.cache."+value.place.id)
+            if settings().place?.id == value.place.id { writeShared(data, "weather-last.json") }
+        }
     }
 }
 enum WeatherFailure: LocalizedError {

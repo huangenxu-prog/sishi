@@ -21,15 +21,22 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         location.desiredAccuracy = kCLLocationAccuracyKilometer
         snapshot = WeatherStorage.cached(settings.place)
     }
+    private func reloadWeatherWidgets() {
+        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
+    }
     func configure(key: String) {
         settings.key = BundledWeatherCredential.apiKey.isEmpty
             ? key.trimmingCharacters(in: .whitespacesAndNewlines)
             : BundledWeatherCredential.apiKey
         WeatherStorage.save(settings)
-        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
+        reloadWeatherWidgets()
     }
     func start() async {
         guard !settings.key.isEmpty else { return }
+        WeatherStorage.save(settings)
+        if let cached = snapshot { WeatherStorage.save(cached) }
+        reloadWeatherWidgets()
         if settings.automatic { locate() }
         if settings.place != nil { await refresh() }
     }
@@ -45,7 +52,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
             let result = try await QWeatherService.shared.weather(place: place, key: key, force: force)
             guard requestID == id else { return }
             snapshot = result
-            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
+            reloadWeatherWidgets()
         } catch {
             guard requestID == id else { return }
             self.error = error.localizedDescription
@@ -301,12 +308,18 @@ struct WeatherDetailView: View {
                     }
                     if let error = model.error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
-                if !WeatherStorage.sharedAvailable {
-                    Section("天气小组件") {
-                        Text(BundledWeatherCredential.apiKey.isEmpty
-                            ? "当前签名未提供共享容器，可长按天气小组件，在编辑设置中单独填写凭据和城市。"
-                            : "当前签名未提供共享容器，可长按天气小组件，在编辑设置中单独选择城市，无需填写凭据。")
-                            .font(.footnote)
+                Section("天气小组件") {
+                    if WeatherStorage.sharedAvailable {
+                        Text("共享容器可用 · 默认组件跟随当前城市").font(.footnote)
+                        Button("同步天气小组件") {
+                            WeatherStorage.save(model.settings)
+                            if let cached = model.snapshot { WeatherStorage.save(cached) }
+                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
+                            Task { await model.refresh(force: true) }
+                        }
+                    } else {
+                        Text("当前签名未提供共享容器。默认组件无法读取 App 的天气，请添加“天候 · 独立设置”作为备用。").font(.footnote)
                     }
                 }
             }.navigationTitle("天候设置").navigationBarTitleDisplayMode(.inline)

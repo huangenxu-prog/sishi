@@ -15,3 +15,7 @@
 
 ## 1.2.1 device fixes
 - Constrain weather detail and weather widget art to the available viewport width; extend detail landscape through the bottom safe area. Public CI builds omit any configured secret rather than failing. Widget renders an explicit configuration or error entry and retries when no data is available. Existing credentials remain on-device. Shared container behavior remains dependent on signing.
+
+## 1.2.3 widget recovery
+- Add the default StaticConfiguration widget (SiShiWeatherLive), using the same provider lifecycle as the calendar widget; retain the old AppIntent widget as an independently configured fallback.
+- Atomic shared-container settings and current snapshot files supplement shared preferences. Open Tianhou once to migrate existing settings, then add the new “四时 · 天候” widget. No new credential entry is needed if the signing permits a shared container. If the signing strips App Groups, the fallback remains available and may require its own city/key. Device testing is required.

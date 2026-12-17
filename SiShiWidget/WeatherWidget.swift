@@ -15,7 +15,7 @@ struct WeatherWidgetEntry: TimelineEntry {
     let message: String?
 }
 struct WeatherWidgetProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> WeatherWidgetEntry { .init(date: Date(), snapshot: nil, message: "天候") }
+    func placeholder(in context: Context) -> WeatherWidgetEntry { .init(date: Date(), snapshot: nil, message: "等待天气更新") }
     func snapshot(for configuration: WeatherWidgetIntent, in context: Context) async -> WeatherWidgetEntry {
         let settings = WeatherStorage.settings()
         let manual = configuration.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -129,8 +129,63 @@ struct SiShiWeatherWidget: Widget {
         AppIntentConfiguration(kind: "SiShiWeather", intent: WeatherWidgetIntent.self, provider: WeatherWidgetProvider()) { entry in
             WeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
         }
-        .configurationDisplayName("四时 · 天候")
+        .configurationDisplayName("天候 · 独立设置")
         .description("知冷暖，观天候。与四时日历相配的宋式天气小组件。")
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
+    }
+}
+
+
+// The default weather widget uses the same non-AppIntent lifecycle as the
+// calendar widget. The original configurable widget remains a fallback.
+struct LiveWeatherProvider: TimelineProvider {
+    private func cachedEntry() -> WeatherWidgetEntry {
+        let settings = WeatherStorage.settings()
+        let cached = WeatherStorage.cached(settings.place)
+        let message: String? = cached != nil ? nil : (!WeatherStorage.sharedAvailable ? "共享权限未启用" : "打开四时同步")
+        return .init(date: Date(), snapshot: cached, message: message)
+    }
+    func placeholder(in context: Context) -> WeatherWidgetEntry {
+        .init(date: Date(), snapshot: nil, message: "等待天气更新")
+    }
+    func getSnapshot(in context: Context, completion: @escaping (WeatherWidgetEntry) -> Void) {
+        completion(cachedEntry())
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherWidgetEntry>) -> Void) {
+        let entry = cachedEntry()
+        let settings = WeatherStorage.settings()
+        // If there is a fresh shared snapshot, never delay the first render.
+        if let saved = entry.snapshot, Date().timeIntervalSince(saved.fetchedAt) < 1800 {
+            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(1800))))
+            return
+        }
+        guard let place = settings.place, !settings.key.isEmpty else {
+            completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(900))))
+            return
+        }
+        Task {
+            do {
+                let result = try await QWeatherService.shared.weather(place: place, key: settings.key)
+                let now = Date()
+                completion(Timeline(entries: [.init(date: now, snapshot: result, message: nil)],
+                                    policy: .after(now.addingTimeInterval(3600))))
+            } catch {
+                let now = Date()
+                completion(Timeline(entries: [.init(date: now, snapshot: entry.snapshot,
+                                                    message: entry.snapshot == nil ? "天气暂不可用" : "缓存")],
+                                    policy: .after(now.addingTimeInterval(900))))
+            }
+        }
+    }
+}
+struct SiShiLiveWeatherWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "SiShiWeatherLive", provider: LiveWeatherProvider()) { entry in
+            WeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
+        }
+        .configurationDisplayName("四时 · 天候")
+        .description("自动跟随四时天气页面的城市与数据。")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
