@@ -27,6 +27,28 @@ jobs:
           swiftc Shared/ChineseCalendarEngine.swift Shared/PoemLibrary.swift Shared/SeasonalPoems.swift Shared/SummerPoems.swift Tests/PoetryRegression.swift -o /tmp/sishi-poetry-test
           /tmp/sishi-poetry-test
 
+      - name: Configure bundled weather credential
+        env:
+          QWEATHER_API_KEY: ${{ secrets.QWEATHER_API_KEY }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          key = os.environ.get("QWEATHER_API_KEY", "").strip()
+          if key:
+              if os.environ.get("REPOSITORY_PRIVATE", "").lower() != "true":
+                  raise SystemExit("Refusing to publish an IPA with a bundled API key from a public repository. Make the repository private first.")
+              if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key):
+                  raise SystemExit("Invalid QWEATHER_API_KEY format")
+          else:
+              print("::notice::No QWEATHER_API_KEY configured; manual setup remains available.")
+          Path("Shared/BundledWeatherCredential.swift").write_text(
+              'import Foundation\n\nenum BundledWeatherCredential {\n    static let apiKey = "' + key + '"\n}\n',
+              encoding="utf-8",
+          )
+          PY
+
       - name: Generate Xcode Project
         run: xcodegen generate
 

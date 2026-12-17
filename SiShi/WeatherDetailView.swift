@@ -22,7 +22,9 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         snapshot = WeatherStorage.cached(settings.place)
     }
     func configure(key: String) {
-        settings.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.key = BundledWeatherCredential.apiKey.isEmpty
+            ? key.trimmingCharacters(in: .whitespacesAndNewlines)
+            : BundledWeatherCredential.apiKey
         WeatherStorage.save(settings)
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
     }
@@ -245,10 +247,12 @@ struct WeatherDetailView: View {
     private var configuration: some View {
         NavigationStack {
             Form {
-                Section("天气服务") {
-                    SecureField("和风天气 API Key", text: $draftKey).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("保存凭据") { model.configure(key: draftKey); Task { await model.start() } }
-                    Text("凭据保存在本机，不写入公开源码。").font(.footnote)
+                if BundledWeatherCredential.apiKey.isEmpty {
+                    Section("天气服务") {
+                        SecureField("和风天气 API Key", text: $draftKey).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("保存凭据") { model.configure(key: draftKey); Task { await model.start() } }
+                        Text("凭据保存在本机，不写入公开源码。").font(.footnote)
+                    }
                 }
                 Section("城市") {
                     Button { model.configure(key: draftKey); model.locate(force: true); showSettings = false } label: { Label("使用当前位置", systemImage: "location") }
@@ -262,7 +266,12 @@ struct WeatherDetailView: View {
                     if let error = model.error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
                 if !WeatherStorage.sharedAvailable {
-                    Section("天气小组件") { Text("当前签名未提供共享容器，可长按天气小组件，在编辑设置中单独填写凭据和城市。").font(.footnote) }
+                    Section("天气小组件") {
+                        Text(BundledWeatherCredential.apiKey.isEmpty
+                            ? "当前签名未提供共享容器，可长按天气小组件，在编辑设置中单独填写凭据和城市。"
+                            : "当前签名未提供共享容器，可长按天气小组件，在编辑设置中单独选择城市，无需填写凭据。")
+                            .font(.footnote)
+                    }
                 }
             }.navigationTitle("天候设置").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.configure(key: draftKey); showSettings = false; Task { await model.start() } } } }

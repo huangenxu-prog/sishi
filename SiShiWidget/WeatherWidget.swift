@@ -25,7 +25,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     func timeline(for configuration: WeatherWidgetIntent, in context: Context) async -> Timeline<WeatherWidgetEntry> {
         let settings = WeatherStorage.settings()
         let overrideKey = configuration.apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let key = overrideKey.isEmpty ? settings.key : overrideKey
+        let key = !BundledWeatherCredential.apiKey.isEmpty ? BundledWeatherCredential.apiKey : (overrideKey.isEmpty ? settings.key : overrideKey)
         let city = configuration.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var place = settings.place
         var message: String?

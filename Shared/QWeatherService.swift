@@ -87,8 +87,14 @@ enum WeatherStorage {
         return .standard
     }
     static func settings() -> WeatherSettings {
-        guard let data = defaults.data(forKey: "weather.settings"),
-              let value = try? JSONDecoder().decode(WeatherSettings.self, from: data) else { return WeatherSettings() }
+        var value = WeatherSettings()
+        if let data = defaults.data(forKey: "weather.settings"),
+           let saved = try? JSONDecoder().decode(WeatherSettings.self, from: data) {
+            value = saved
+        }
+        if !BundledWeatherCredential.apiKey.isEmpty {
+            value.key = BundledWeatherCredential.apiKey
+        }
         return value
     }
     static func save(_ value: WeatherSettings) {
