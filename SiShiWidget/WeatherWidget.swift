@@ -143,7 +143,7 @@ struct LiveWeatherProvider: TimelineProvider {
     private func cachedEntry() -> WeatherWidgetEntry {
         let settings = WeatherStorage.settings()
         let cached = WeatherStorage.cached(settings.place)
-        let message: String? = cached != nil ? nil : (!WeatherStorage.sharedAvailable ? "共享权限未启用" : "打开四时同步")
+        let message: String? = cached != nil ? nil : (!WeatherStorage.configurationShared ? "打开四时同步" : "等待天气更新")
         return .init(date: Date(), snapshot: cached, message: message)
     }
     func placeholder(in context: Context) -> WeatherWidgetEntry {

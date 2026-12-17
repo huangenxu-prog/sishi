@@ -19,3 +19,8 @@
 ## 1.2.3 widget recovery
 - Add the default StaticConfiguration widget (SiShiWeatherLive), using the same provider lifecycle as the calendar widget; retain the old AppIntent widget as an independently configured fallback.
 - Atomic shared-container settings and current snapshot files supplement shared preferences. Open Tianhou once to migrate existing settings, then add the new “四时 · 天候” widget. No new credential entry is needed if the signing permits a shared container. If the signing strips App Groups, the fallback remains available and may require its own city/key. Device testing is required.
+
+## Personal signing: Keychain Sharing fallback
+- Both targets request the dedicated access group `2V688SXB74.com.sishi.weather`, which matches the supplied provisioning profile's `2V688SXB74.*` allowance. No unrelated existing App Group is selected.
+- App Group remains a fallback for other signing setups. The dedicated Keychain record contains only weather settings; widget fetches and caches data independently. Existing local settings are migrated when opening Tianhou or tapping sync. No API key is committed.
+- Unsigned Xcode builds do not prove the final signature contains the access group. The resigning tool must include this exact group in BOTH executable signatures, with compatible profiles. A checked permission or wildcard in a profile alone is not sufficient. App shows the actual Keychain read status, including -34018 when missing. Do not interpret successful App reads as proof of Widget access.
