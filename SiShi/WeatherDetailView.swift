@@ -22,9 +22,7 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
         snapshot = WeatherStorage.cached(settings.place)
     }
     private func reloadWeatherWidgets() {
-        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
-        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
     }
     func configure(key: String) {
         settings.key = BundledWeatherCredential.apiKey.isEmpty
@@ -313,7 +311,6 @@ struct WeatherDetailView: View {
                     if !BundledWeatherCredential.defaultCity.isEmpty {
                         Text("个人安装包 · 天气小组件自动定位，定位不可用时显示上次位置或预设城市。").font(.footnote)
                         Button("刷新天气小组件") {
-                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
                             Task { await model.refresh(force: true) }
                         }
@@ -322,9 +319,7 @@ struct WeatherDetailView: View {
                         Button("同步天气小组件") {
                             WeatherStorage.save(model.settings)
                             if let cached = model.snapshot { WeatherStorage.save(cached) }
-                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
         WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherCombined")
-                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
                             Task { await model.refresh(force: true) }
                         }
                     } else {

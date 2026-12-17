@@ -180,7 +180,6 @@ struct SiShiWidgetEntryView: View {
 struct SiShiWidgetBundle: WidgetBundle {
     var body: some Widget {
         SiShiWidget()
-        SiShiLiveWeatherWidget()
         SiShiCombinedWeatherWidget()
     }
 }

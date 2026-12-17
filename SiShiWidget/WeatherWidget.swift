@@ -75,6 +75,7 @@ struct WeatherWidgetView: View {
                     .frame(width: geometry.size.width, height: 52).clipped().opacity(0.85)
                 WeatherWidgetPanel(entry: entry)
                     .padding(14)
+                    .unredacted()
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
@@ -298,26 +299,28 @@ struct LiveWeatherProvider: TimelineProvider {
     }
 }
 
-struct SiShiLiveWeatherWidget: Widget {
+struct SiShiCombinedWeatherWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SiShiWeatherLive", provider: LiveWeatherProvider()) { entry in
-            WeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
+        StaticConfiguration(kind: "SiShiWeatherCombined", provider: LiveWeatherProvider()) { entry in
+            TianhouFamilyView(entry: entry)
+                .containerBackground(for: .widget) { XuanPaperBackground() }
         }
-        .configurationDisplayName("天候")
-        .description("自动定位的宋式天气小组件。")
-        .supportedFamilies([.systemSmall])
+        .configurationDisplayName("四时 · 天候")
+        .description("小号独立天候，中号日历与天气合体，均支持自动定位。")
+        .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }
 }
 
-struct SiShiCombinedWeatherWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SiShiWeatherCombined", provider: LiveWeatherProvider()) { entry in
-            CombinedWeatherWidgetView(entry: entry).containerBackground(for: .widget) { XuanPaperBackground() }
+private struct TianhouFamilyView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: WeatherWidgetEntry
+    var body: some View {
+        switch family {
+        case .systemSmall:
+            WeatherWidgetView(entry: entry)
+        default:
+            CombinedWeatherWidgetView(entry: entry)
         }
-        .configurationDisplayName("四时 · 天候")
-        .description("一卷山水，左观岁月，右知冷暖。")
-        .supportedFamilies([.systemMedium])
-        .contentMarginsDisabled()
     }
 }

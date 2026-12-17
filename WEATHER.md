@@ -30,3 +30,6 @@
 - Preserve calendar widget kind and both existing sizes. Small Tianhou and new medium combined widget share an independent static timeline provider. Retire the redundant editable weather widget from the bundle.
 - Request widget location using NSWidgetWantsLocation and isAuthorizedForWidgetUpdates, with a 4-second timeout. App must first have location authorization and user must allow widget location. Fallback uses last independently resolved location or packaged default, explicitly labeled. No additional signing entitlements or shared credential requirement.
 - Keep the successful 1.2.5 personal plist injection and existing bundle identifiers. Device location behavior and visuals require physical device acceptance.
+
+## 1.3.1
+- User reports the medium combined widget works but the small standalone widget does not even after removal/re-add. Root cause of runtime failure is not established. Retire the old standalone kind and use the working SiShiWeatherCombined kind for both sizes, selecting layout by widgetFamily. Preserve the existing calendar registration and combined medium rendering. Small weather layout explicitly renders fallback text rather than a redacted skeleton. Existing small weather widgets must be replaced once; add the small size of 四时 · 天候. No signing, credential, location or API changes.
