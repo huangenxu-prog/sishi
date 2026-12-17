@@ -20,11 +20,9 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         let settings = WeatherStorage.settings()
         let manual = configuration.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cached = manual.isEmpty ? WeatherStorage.cached(settings.place) : nil
-        if context.isPreview || cached != nil {
-            return .init(date: Date(), snapshot: cached, message: cached == nil ? "打开四时配置" : nil)
-        }
-        return await timeline(for: configuration, in: context).entries.first
-            ?? .init(date: Date(), snapshot: nil, message: "打开四时配置")
+        // Widget snapshots should not wait for network requests. The timeline
+        // performs the real refresh and always supplies a usable entry.
+        return .init(date: Date(), snapshot: cached, message: cached == nil ? "打开四时配置" : nil)
     }
     func timeline(for configuration: WeatherWidgetIntent, in context: Context) async -> Timeline<WeatherWidgetEntry> {
         let settings = WeatherStorage.settings()
@@ -38,6 +36,8 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         do {
             guard !key.isEmpty else { throw WeatherFailure.missingKey }
             if !city.isEmpty {
+                // Never fall back to a different city if manual lookup fails.
+                place = nil
                 let storageKey = "weather.widget.place."+city
                 if let data = WeatherStorage.defaults.data(forKey: storageKey),
                    let saved = try? JSONDecoder().decode(WeatherPlace.self, from: data) {
@@ -50,7 +50,9 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
             guard let place else { throw WeatherFailure.missingPlace }
             result = try await QWeatherService.shared.weather(place: place, key: key)
         } catch {
-            result = city.isEmpty || place?.name == city ? WeatherStorage.cached(place) : nil
+            // A resolved manual city may have a district-qualified display name.
+            // The cache itself is validated against the resolved place ID.
+            result = WeatherStorage.cached(place)
             if result != nil {
                 message = "缓存"
             } else if key.isEmpty || place == nil {
@@ -87,7 +89,9 @@ struct WeatherWidgetView: View {
                         Spacer(minLength: 0)
                         Text((s.stale || entry.message != nil ? "缓存 · " : "") + "和风天气 " + WeatherFormat.hour(s.current.validTime))
                             .font(.system(size: 8)).foregroundStyle(SiShiTheme.inkSecondary).lineLimit(1).minimumScaleFactor(0.75)
-                        ForEach(s.attributions, id: \.self) { Text($0).font(.system(size: 7)).foregroundStyle(SiShiTheme.inkSecondary).lineLimit(2).minimumScaleFactor(0.7) }
+                        ForEach(s.attributions.filter { URL(string: $0)?.scheme != "https" }, id: \.self) {
+                            Text($0).font(.system(size: 7)).foregroundStyle(SiShiTheme.inkSecondary).lineLimit(1)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if family == .systemMedium {
@@ -110,6 +114,7 @@ struct WeatherWidgetView: View {
                     Text(entry.message ?? "打开四时配置").font(SiShiTheme.songFont(size: 13))
                     Text("和风天气").font(.system(size: 10)).foregroundStyle(SiShiTheme.inkMuted)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                    .unredacted()
             }
         }
         .frame(width: geometry.size.width, height: geometry.size.height)

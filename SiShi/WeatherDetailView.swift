@@ -122,19 +122,9 @@ struct WeatherDetailView: View {
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
-            ZStack(alignment: .bottom) {
-                XuanPaperBackground()
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    WeatherArtwork(condition: model.snapshot?.current.condition, compact: false)
-                        .frame(width: width, height: min(geometry.size.height * 0.40 + geometry.safeAreaInsets.bottom, 340))
-                        .clipped()
-                        .opacity(0.7)
-                }
-                .frame(width: width, height: geometry.size.height + geometry.safeAreaInsets.bottom)
-                .offset(y: geometry.safeAreaInsets.bottom)
-                .allowsHitTesting(false)
-                VStack(spacing: 0) {
+            let inset: CGFloat = width < 350 ? 18 : 24
+            let contentWidth = max(0, width - inset * 2)
+            VStack(spacing: 0) {
                 header
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
@@ -156,19 +146,35 @@ struct WeatherDetailView: View {
                             }.padding(.top, 75)
                         }
                     }
-                    .frame(width: max(0, width - 48))
-                    .padding(.horizontal, 24)
+                    .frame(width: contentWidth)
+                    .padding(.horizontal, inset)
                     .padding(.top, 10)
-                    .padding(.bottom, 36)
+                    .padding(.bottom, 16)
                     .foregroundStyle(SiShiTheme.inkPrimary)
                     .frame(width: width)
                 }
                 .frame(width: width)
                 .refreshable { await model.refresh(force: true) }
             }
-                .frame(width: width, height: geometry.size.height)
-            }
             .frame(width: width, height: geometry.size.height)
+            .background {
+                // Only the decorative background extends under the home indicator.
+                // Its intrinsic image width cannot participate in foreground layout.
+                GeometryReader { canvas in
+                    ZStack(alignment: .bottom) {
+                        XuanPaperBackground()
+                        WeatherArtwork(condition: model.snapshot?.current.condition, compact: false)
+                            .frame(width: canvas.size.width,
+                                   height: min(canvas.size.height * 0.46, 420))
+                            .clipped()
+                            .opacity(0.72)
+                    }
+                    .frame(width: canvas.size.width, height: canvas.size.height)
+                    .clipped()
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
+            }
         }
         .background { SiShiTheme.paperBase.ignoresSafeArea() }
         .task {
@@ -260,8 +266,8 @@ struct WeatherDetailView: View {
                 .font(SiShiTheme.songFont(size: 11)).foregroundStyle(SiShiTheme.inkSecondary)
             ForEach(s.attributions, id: \.self) { value in
                 if let url = URL(string: value), url.scheme == "https" {
-                    Link(value, destination: url)
-                        .font(.system(size: 9))
+                    Link(url.host?.hasSuffix("qweather.com") == true ? "数据来源说明" : (url.host ?? "数据来源"), destination: url)
+                        .font(SiShiTheme.songFont(size: 11))
                         .foregroundStyle(SiShiTheme.inkSecondary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.75)
