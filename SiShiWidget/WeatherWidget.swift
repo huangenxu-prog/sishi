@@ -142,8 +142,10 @@ struct SiShiWeatherWidget: Widget {
 struct LiveWeatherProvider: TimelineProvider {
     private func cachedEntry() -> WeatherWidgetEntry {
         let settings = WeatherStorage.settings()
-        let cached = WeatherStorage.cached(settings.place)
-        let message: String? = cached != nil ? nil : (!WeatherStorage.configurationShared ? "打开四时同步" : "等待天气更新")
+        let place = settings.place ?? WeatherStorage.personalPlace()
+        let cached = WeatherStorage.cached(place)
+        let message: String? = cached != nil ? nil : (!BundledWeatherCredential.defaultCity.isEmpty
+            ? "等待天气更新" : "打开四时同步")
         return .init(date: Date(), snapshot: cached, message: message)
     }
     func placeholder(in context: Context) -> WeatherWidgetEntry {
@@ -155,25 +157,31 @@ struct LiveWeatherProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherWidgetEntry>) -> Void) {
         let entry = cachedEntry()
         let settings = WeatherStorage.settings()
-        // If there is a fresh shared snapshot, never delay the first render.
         if let saved = entry.snapshot, Date().timeIntervalSince(saved.fetchedAt) < 1800 {
             completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(1800))))
             return
         }
-        guard let place = settings.place, !settings.key.isEmpty else {
+        guard !settings.key.isEmpty else {
             completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(900))))
             return
         }
         Task {
+            var place = settings.place ?? WeatherStorage.personalPlace()
             do {
+                if place == nil, !BundledWeatherCredential.defaultCity.isEmpty {
+                    place = try await QWeatherService.shared.lookup(BundledWeatherCredential.defaultCity, key: settings.key).first
+                    if let place { WeatherStorage.savePersonalPlace(place) }
+                }
+                guard let place else { throw WeatherFailure.missingPlace }
                 let result = try await QWeatherService.shared.weather(place: place, key: settings.key)
                 let now = Date()
                 completion(Timeline(entries: [.init(date: now, snapshot: result, message: nil)],
                                     policy: .after(now.addingTimeInterval(3600))))
             } catch {
                 let now = Date()
-                completion(Timeline(entries: [.init(date: now, snapshot: entry.snapshot,
-                                                    message: entry.snapshot == nil ? "天气暂不可用" : "缓存")],
+                let cached = WeatherStorage.cached(place)
+                completion(Timeline(entries: [.init(date: now, snapshot: cached,
+                                                    message: cached == nil ? "天气暂不可用" : "缓存")],
                                     policy: .after(now.addingTimeInterval(900))))
             }
         }

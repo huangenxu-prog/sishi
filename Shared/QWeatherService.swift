@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 struct WeatherPlace: Codable, Equatable, Identifiable, Sendable {
     let id: String
@@ -80,66 +79,10 @@ struct WeatherSettings: Codable, Sendable {
     var place: WeatherPlace?
     var automatic = true
 }
-// A dedicated access group authorized by the personal signing team's
-// provisioning profile. Both targets must actually retain the entitlement.
-enum WeatherKeychain {
-    static let accessGroup = "2V688SXB74.com.sishi.weather"
-    private static var query: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "com.sishi.calendar.weather.settings.v1",
-            kSecAttrAccount as String: "weather-configuration",
-            kSecAttrAccessGroup as String: accessGroup,
-            kSecAttrSynchronizable as String: false
-        ]
-    }
-
-    static func read() -> (status: OSStatus, data: Data?) {
-        var request = query
-        request[kSecReturnData as String] = true
-        request[kSecMatchLimit as String] = kSecMatchLimitOne
-        var value: CFTypeRef?
-        let status = SecItemCopyMatching(request as CFDictionary, &value)
-        return (status, status == errSecSuccess ? value as? Data : nil)
-    }
-
-    @discardableResult
-    static func write(_ data: Data) -> OSStatus {
-        let changes = [kSecValueData as String: data]
-        let status = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
-        if status != errSecItemNotFound { return status }
-        var item = query
-        item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let added = SecItemAdd(item as CFDictionary, nil)
-        if added == errSecDuplicateItem {
-            return SecItemUpdate(query as CFDictionary, changes as CFDictionary)
-        }
-        return added
-    }
-}
-
 enum WeatherStorage {
     static let group = "group.com.sishi.calendar"
     static var sharedContainer: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) }
     static var sharedAvailable: Bool { sharedContainer != nil }
-    static var configurationShared: Bool {
-        if sharedAvailable { return true }
-        let result = WeatherKeychain.read()
-        return result.status == errSecSuccess && result.data.flatMap {
-            try? JSONDecoder().decode(WeatherSettings.self, from: $0)
-        }?.place != nil
-    }
-    static var sharingStatus: String {
-        if sharedAvailable { return "共享容器可用" }
-        let result = WeatherKeychain.read()
-        switch result.status {
-        case errSecSuccess: return "钥匙串配置可读取"
-        case errSecItemNotFound: return "钥匙串尚未同步"
-        case errSecMissingEntitlement: return "签名缺少钥匙串共享权限（-34018）"
-        default: return "钥匙串状态：\(result.status)"
-        }
-    }
     private static func readShared(_ name: String) -> Data? {
         guard let url = sharedContainer?.appendingPathComponent(name) else { return nil }
         return try? Data(contentsOf: url)
@@ -154,7 +97,7 @@ enum WeatherStorage {
     }
     static func settings() -> WeatherSettings {
         var value = WeatherSettings()
-        if let data = readShared("weather-settings.json") ?? WeatherKeychain.read().data ?? defaults.data(forKey: "weather.settings") ?? UserDefaults.standard.data(forKey: "weather.settings"),
+        if let data = readShared("weather-settings.json") ?? defaults.data(forKey: "weather.settings") ?? UserDefaults.standard.data(forKey: "weather.settings"),
            let saved = try? JSONDecoder().decode(WeatherSettings.self, from: data) {
             value = saved
         }
@@ -163,12 +106,22 @@ enum WeatherStorage {
         }
         return value
     }
+    // Per-process defaults work even on resigners that strip App Groups.
+    // Only an explicitly configured personal city is used as a fallback.
+    static func personalPlace() -> WeatherPlace? {
+        guard let data = UserDefaults.standard.data(forKey: "weather.personalPlace") else { return nil }
+        return try? JSONDecoder().decode(WeatherPlace.self, from: data)
+    }
+    static func savePersonalPlace(_ place: WeatherPlace) {
+        if let data = try? JSONEncoder().encode(place) {
+            UserDefaults.standard.set(data, forKey: "weather.personalPlace")
+        }
+    }
     static func save(_ value: WeatherSettings) {
         if let data = try? JSONEncoder().encode(value) {
             defaults.set(data, forKey: "weather.settings")
             UserDefaults.standard.set(data, forKey: "weather.settings")
             writeShared(data, "weather-settings.json")
-            WeatherKeychain.write(data)
         }
     }
     static func cached(_ place: WeatherPlace?) -> WeatherSnapshot? {

@@ -309,15 +309,24 @@ struct WeatherDetailView: View {
                     if let error = model.error { Text(error).font(.footnote).foregroundStyle(.red) }
                 }
                 Section("天气小组件") {
-                    Text(WeatherStorage.sharingStatus).font(.footnote)
-                    Button("同步天气小组件") {
-                        WeatherStorage.save(model.settings)
-                        if let cached = model.snapshot { WeatherStorage.save(cached) }
-                        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
-                        WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
-                        Task { await model.refresh(force: true) }
+                    if !BundledWeatherCredential.defaultCity.isEmpty {
+                        Text("个人安装包 · 天气小组件独立查询 " + BundledWeatherCredential.defaultCity + "，不依赖共享权限。").font(.footnote)
+                        Button("刷新天气小组件") {
+                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+                            Task { await model.refresh(force: true) }
+                        }
+                    } else if WeatherStorage.sharedAvailable {
+                        Text("共享容器可用 · 默认组件跟随当前城市").font(.footnote)
+                        Button("同步天气小组件") {
+                            WeatherStorage.save(model.settings)
+                            if let cached = model.snapshot { WeatherStorage.save(cached) }
+                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeatherLive")
+                            WidgetCenter.shared.reloadTimelines(ofKind: "SiShiWeather")
+                            Task { await model.refresh(force: true) }
+                        }
+                    } else {
+                        Text("当前签名未提供共享容器。默认组件无法读取 App 的天气，请添加“天候 · 独立设置”作为备用。").font(.footnote)
                     }
-                    Text("组件自动读取共享配置并独立获取天气；无需重复输入凭据。若显示签名缺少权限，请检查全能签是否保留专用钥匙串访问组。").font(.footnote)
                 }
             }.navigationTitle("天候设置").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { model.configure(key: draftKey); showSettings = false; Task { await model.start() } } } }
