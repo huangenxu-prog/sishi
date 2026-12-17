@@ -22,21 +22,17 @@ struct SiShiProvider: TimelineProvider {
         let calendar = Calendar(identifier: .gregorian)
         var entries: [SiShiEntry] = []
 
-        // Refresh every 15 minutes (every 1 Ke / 一刻) for the next 6 hours + midnight rollover
         let minute = calendar.component(.minute, from: now)
         let nextQuarterOffset = 15 - (minute % 15)
         let firstQuarter = calendar.date(byAdding: .minute, value: nextQuarterOffset, to: now) ?? now
 
         entries.append(SiShiEntry(date: now, model: ChineseCalendarEngine.model(for: now, referenceNow: now)))
-
         for step in 0..<24 {
             if let tick = calendar.date(byAdding: .minute, value: step * 15, to: firstQuarter) {
                 entries.append(SiShiEntry(date: tick, model: ChineseCalendarEngine.model(for: tick, referenceNow: tick)))
             }
         }
-
-        let policy: TimelineReloadPolicy = .atEnd
-        completion(Timeline(entries: entries, policy: policy))
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 
@@ -55,9 +51,13 @@ struct SiShiWidgetEntryView: View {
 
     private var smallWidget: some View {
         ZStack(alignment: .bottom) {
-            SongInkLandscapeView(season: entry.model.season, compact: true)
-                .frame(height: 52)
-                .opacity(0.85)
+            SongInkLandscapeView(
+                assetCandidates: entry.model.artworkAssetCandidates,
+                season: entry.model.season,
+                compact: true
+            )
+            .frame(height: 52)
+            .opacity(0.85)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.model.monthWeekdayString)
@@ -97,16 +97,18 @@ struct SiShiWidgetEntryView: View {
 
     private var mediumWidget: some View {
         ZStack(alignment: .bottomTrailing) {
-            // Subtle bottom-right lone-boat winter ink wash
             HStack {
                 Spacer()
-                SongInkLandscapeView(season: entry.model.season, compact: false)
-                    .frame(width: 180, height: 82)
-                    .opacity(0.88)
+                SongInkLandscapeView(
+                    assetCandidates: entry.model.artworkAssetCandidates,
+                    season: entry.model.season,
+                    compact: false
+                )
+                .frame(width: 180, height: 82)
+                .opacity(0.88)
             }
 
             HStack(spacing: 0) {
-                // Left Half: Month/Weekday + Monumental Day + Shichen
                 VStack(spacing: 2) {
                     Text(entry.model.monthWeekdayString)
                         .font(SiShiTheme.songFont(size: 12.5, weight: .regular))
@@ -126,25 +128,26 @@ struct SiShiWidgetEntryView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                // Hairline Divider
                 Rectangle()
                     .fill(SiShiTheme.hairline)
                     .frame(width: 0.6, height: 112)
 
-                // Right Half: Vertical Solar Term + Three Pillars + Lunar Date
                 HStack(alignment: .top, spacing: 11) {
                     VStack(spacing: 8) {
                         VerticalChineseText(
-                            entry.model.solarTermName,
+                            entry.model.badgeTitle,
                             font: SiShiTheme.songFont(size: 11.5, weight: .regular),
-                            color: SiShiTheme.inkPrimary,
+                            color: entry.model.festival != nil ? SiShiTheme.vermilionSeal : SiShiTheme.inkPrimary,
                             lineSpacing: 0.5
                         )
                         .padding(.vertical, 4)
                         .padding(.horizontal, 4)
                         .overlay(
                             RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                                .strokeBorder(SiShiTheme.inkMuted.opacity(0.65), lineWidth: 0.7)
+                                .strokeBorder(
+                                    (entry.model.festival != nil ? SiShiTheme.vermilionSeal : SiShiTheme.inkMuted).opacity(0.65),
+                                    lineWidth: 0.7
+                                )
                         )
 
                         SeasonSealView(season: entry.model.season, size: 15)
@@ -185,7 +188,7 @@ struct SiShiWidget: Widget {
                 }
         }
         .configurationDisplayName("四时")
-        .description("宋式极简台历，实时呈现农历、四柱、节气与时辰刻漏。")
+        .description("宋式极简台历，随二十四节气与传统节日流转诗画。")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

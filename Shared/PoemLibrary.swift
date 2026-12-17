@@ -1,31 +1,37 @@
 import Foundation
 
 public enum PoemLibrary {
+    private static let byFestival: [TraditionalFestival: DailyPoem] = [
+        .chuxi:     DailyPoem(line1: "一夜连双岁，", line2: "五更分二年。", attribution: "—— 除夕守岁"),
+        .chunjie:   DailyPoem(line1: "爆竹声中一岁除，", line2: "春风送暖入屠苏。", attribution: "—— 王安石《元日》"),
+        .yuanxiao:  DailyPoem(line1: "东风夜放花千树，", line2: "更吹落、星如雨。", attribution: "—— 辛弃疾《青玉案·元夕》"),
+        .qingming:  DailyPoem(line1: "清明时节雨纷纷，", line2: "路上行人欲断魂。", attribution: "—— 杜牧《清明》"),
+        .duanwu:    DailyPoem(line1: "轻汗微微透碧纨，", line2: "明朝端午浴芳兰。", attribution: "—— 苏轼《浣溪沙·端午》"),
+        .qixi:      DailyPoem(line1: "银烛秋光冷画屏，", line2: "轻罗小扇扑流萤。", attribution: "—— 杜牧《秋夕》"),
+        .zhongqiu:  DailyPoem(line1: "但愿人长久，", line2: "千里共婵娟。", attribution: "—— 苏轼《水调歌头》"),
+        .chongyang: DailyPoem(line1: "遥知兄弟登高处，", line2: "遍插茱萸少一人。", attribution: "—— 王维《九月九日忆山东兄弟》"),
+        .laba:      DailyPoem(line1: "腊月风和意已春，", line2: "时因散策过吾邻。", attribution: "—— 陆游《十二月八日步至西村》")
+    ]
+
     private static let bySolarTerm: [String: [DailyPoem]] = [
         "大雪": [
             DailyPoem(line1: "孤舟蓑笠翁，", line2: "独钓寒江雪。", attribution: "—— 柳宗元《江雪》"),
-            DailyPoem(line1: "晚来天欲雪，", line2: "能饮一杯无。", attribution: "—— 白居易《问刘十九》"),
-            DailyPoem(line1: "柴门闻犬吠，", line2: "风雪夜归人。", attribution: "—— 刘长卿《逢雪宿芙蓉山主人》")
+            DailyPoem(line1: "晚来天欲雪，", line2: "能饮一杯无。", attribution: "—— 白居易《问刘十九》")
         ],
         "冬至": [
-            DailyPoem(line1: "天时人事日相催，", line2: "冬至阳生春又来。", attribution: "—— 杜甫《小至》"),
-            DailyPoem(line1: "邯郸驿里逢冬至，", line2: "抱膝灯前影伴身。", attribution: "—— 白居易《邯郸冬至夜思家》")
+            DailyPoem(line1: "天时人事日相催，", line2: "冬至阳生春又来。", attribution: "—— 杜甫《小至》")
         ],
         "小寒": [
-            DailyPoem(line1: "墙角数枝梅，", line2: "凌寒独自开。", attribution: "—— 王安石《梅花》"),
-            DailyPoem(line1: "小寒连大吕，", line2: "欢鹊垒新巢。", attribution: "—— 元稹《咏廿四气诗》")
+            DailyPoem(line1: "墙角数枝梅，", line2: "凌寒独自开。", attribution: "—— 王安石《梅花》")
         ],
         "大寒": [
-            DailyPoem(line1: "旧雪未及消，", line2: "新雪又拥户。", attribution: "—— 陆游《大寒》"),
             DailyPoem(line1: "疏影横斜水清浅，", line2: "暗香浮动月黄昏。", attribution: "—— 林逋《山园小梅》")
         ],
         "立春": [
-            DailyPoem(line1: "律回岁晚冰霜少，", line2: "春到人间草木知。", attribution: "—— 张栻《立春偶成》"),
-            DailyPoem(line1: "不知细叶谁裁出，", line2: "二月春风似剪刀。", attribution: "—— 贺知章《咏柳》")
+            DailyPoem(line1: "律回岁晚冰霜少，", line2: "春到人间草木知。", attribution: "—— 张栻《立春偶成》")
         ],
         "雨水": [
-            DailyPoem(line1: "好雨知时节，", line2: "当春乃发生。", attribution: "—— 杜甫《春夜喜雨》"),
-            DailyPoem(line1: "天街小雨润如酥，", line2: "草色遥看近却无。", attribution: "—— 韩愈《早春呈水部张十八员外》")
+            DailyPoem(line1: "好雨知时节，", line2: "当春乃发生。", attribution: "—— 杜甫《春夜喜雨》")
         ],
         "惊蛰": [
             DailyPoem(line1: "微雨众卉新，", line2: "一雷惊蛰始。", attribution: "—— 韦应物《观田家》")
@@ -83,8 +89,11 @@ public enum PoemLibrary {
         ]
     ]
 
-    public static func poem(forSolarTerm term: String, dayOffset: Int) -> DailyPoem {
-        if let list = bySolarTerm[term], !list.isEmpty {
+    public static func poem(festival: TraditionalFestival?, solarTerm: String, dayOffset: Int) -> DailyPoem {
+        if let festival, let special = byFestival[festival] {
+            return special
+        }
+        if let list = bySolarTerm[solarTerm], !list.isEmpty {
             return list[dayOffset % list.count]
         }
         return DailyPoem(line1: "孤舟蓑笠翁，", line2: "独钓寒江雪。", attribution: "—— 柳宗元《江雪》")

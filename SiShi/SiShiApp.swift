@@ -17,32 +17,30 @@ struct ContentView: View {
     @State private var tempPickedDate: Date = Date()
 
     var body: some View {
-        BookPageCurlView(
-            currentDate: $currentDate,
-            navigationTrigger: $navigationTrigger,
-            onSelectDateTap: {
-                tempPickedDate = currentDate
-                showDatePickerSheet = true
-            },
-            onReturnTodayTap: {
-                currentDate = Calendar.current.startOfDay(for: Date())
-                navigationTrigger = UUID()
-            }
-        )
-        .ignoresSafeArea()
+        ZStack {
+            SiShiTheme.paperBase.ignoresSafeArea()
+
+            BookPageCurlView(
+                currentDate: $currentDate,
+                navigationTrigger: $navigationTrigger,
+                onSelectDateTap: {
+                    tempPickedDate = currentDate
+                    showDatePickerSheet = true
+                },
+                onReturnTodayTap: {
+                    currentDate = Calendar.current.startOfDay(for: Date())
+                    navigationTrigger = UUID()
+                }
+            )
+        }
         .sheet(isPresented: $showDatePickerSheet) {
             NavigationStack {
                 VStack(spacing: 16) {
-                    DatePicker(
-                        "择日翻阅",
-                        selection: $tempPickedDate,
-                        displayedComponents: [.date]
-                    )
-                    .datePickerStyle(.graphical)
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
-                    .tint(SiShiTheme.inkPrimary)
-                    .padding(.horizontal)
-
+                    DatePicker("择日翻阅", selection: $tempPickedDate, displayedComponents: [.date])
+                        .datePickerStyle(.graphical)
+                        .environment(\.locale, Locale(identifier: "zh_CN"))
+                        .tint(SiShiTheme.inkPrimary)
+                        .padding(.horizontal)
                     Spacer()
                 }
                 .padding(.top, 12)

@@ -19,32 +19,36 @@ struct CalendarPageView: View {
         ZStack(alignment: .bottom) {
             XuanPaperBackground()
 
-            // Bottom ink-wash landscape anchored cleanly to bottom edge
+            // Bottom ink-wash artwork (Festival > 24 Solar Term > Season)
             VStack {
                 Spacer()
-                SongInkLandscapeView(season: model.season, compact: false)
-                    .frame(height: 220)
+                SongInkLandscapeView(
+                    assetCandidates: model.artworkAssetCandidates,
+                    season: model.season,
+                    compact: false
+                )
+                .frame(height: 230)
             }
             .ignoresSafeArea(edges: .bottom)
 
-            // Main Song-edition vertical & horizontal editorial layout
+            // Main content respects top Dynamic Island safe area cleanly
             VStack(spacing: 0) {
-                // 1. Top Header: "十二月 · 星期三" centered + subtle "2026" at top-left
-                VStack(spacing: 14) {
+                // 1. Top Header
+                VStack(spacing: 12) {
                     Text(model.monthWeekdayString)
-                        .font(SiShiTheme.songFont(size: 20, weight: .regular))
+                        .font(SiShiTheme.songFont(size: 19, weight: .regular))
                         .tracking(2.5)
                         .foregroundStyle(SiShiTheme.inkPrimary)
-                        .padding(.top, 22)
+                        .padding(.top, 10)
 
                     HStack {
                         Text(model.yearString)
-                            .font(SiShiTheme.serifFont(size: 12, weight: .regular))
+                            .font(SiShiTheme.serifFont(size: 11.5, weight: .regular))
                             .tracking(1.2)
                             .foregroundStyle(SiShiTheme.inkMuted)
                         Spacer()
                     }
-                    .padding(.bottom, -8)
+                    .padding(.bottom, -6)
 
                     Rectangle()
                         .fill(SiShiTheme.hairline)
@@ -52,117 +56,119 @@ struct CalendarPageView: View {
                 }
                 .padding(.horizontal, 28)
 
-                // 2. Middle Core Split: Left (16 + 巳时五刻) | Right (Vertical Four Pillars & Solar Term)
+                // 2. Middle Core Split
                 HStack(alignment: .center, spacing: 0) {
-                    // Left Column (50%)
-                    VStack(spacing: 12) {
+                    // Left Column (48%): Monumental Day + Quiet Shichen
+                    VStack(spacing: 10) {
                         Text(model.dayNumberString)
-                            .font(SiShiTheme.serifFont(size: 122, weight: .regular))
+                            .font(SiShiTheme.serifFont(size: 116, weight: .regular))
                             .foregroundStyle(SiShiTheme.inkPrimary)
-                            .minimumScaleFactor(0.75)
+                            .minimumScaleFactor(0.7)
                             .lineLimit(1)
 
                         Text(model.shichenKeString)
-                            .font(SiShiTheme.songFont(size: 17, weight: .regular))
-                            .tracking(5)
+                            .font(SiShiTheme.songFont(size: 16, weight: .regular))
+                            .tracking(4.5)
                             .foregroundStyle(SiShiTheme.inkMuted)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.trailing, 8)
+                    .padding(.trailing, 6)
 
-                    // Center Hairline Vertical Rule
+                    // Center Vertical Hairline
                     Rectangle()
                         .fill(SiShiTheme.hairline)
-                        .frame(width: 0.6, height: 245)
+                        .frame(width: 0.6, height: 220)
 
-                    // Right Column (50%): 3 Vertical Chinese Columns (Left-to-Right visually = Solar Term | Four Pillars | Lunar Date)
-                    HStack(alignment: .top, spacing: 18) {
-                        // Leftmost vertical column: Solar Term badge + countdown + Vermilion Seal
-                        VStack(spacing: 10) {
+                    // Right Column (52%): 3 Vertical Chinese Columns
+                    HStack(alignment: .top, spacing: 14) {
+                        // Solar Term or Festival Badge + Countdown + Vermilion Seal
+                        VStack(spacing: 8) {
                             VerticalChineseText(
-                                model.solarTermName,
-                                font: SiShiTheme.songFont(size: 15, weight: .regular),
-                                color: SiShiTheme.inkPrimary,
-                                lineSpacing: 1
+                                model.badgeTitle,
+                                font: SiShiTheme.songFont(size: 14, weight: .regular),
+                                color: model.festival != nil ? SiShiTheme.vermilionSeal : SiShiTheme.inkPrimary,
+                                lineSpacing: 0.5
                             )
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 5)
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, 4.5)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(SiShiTheme.inkMuted.opacity(0.65), lineWidth: 0.8)
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .strokeBorder(
+                                        (model.festival != nil ? SiShiTheme.vermilionSeal : SiShiTheme.inkMuted).opacity(0.65),
+                                        lineWidth: 0.8
+                                    )
                             )
 
                             Circle()
                                 .fill(SiShiTheme.inkMuted)
-                                .frame(width: 3, height: 3)
+                                .frame(width: 2.5, height: 2.5)
 
                             VerticalChineseText(
                                 model.solarTermCountdown,
-                                font: SiShiTheme.songFont(size: 14, weight: .regular),
+                                font: SiShiTheme.songFont(size: 13, weight: .regular),
                                 color: SiShiTheme.inkSecondary,
-                                lineSpacing: 1.5
+                                lineSpacing: 1
                             )
 
-                            SeasonSealView(season: model.season, size: 20)
-                                .padding(.top, 4)
+                            SeasonSealView(season: model.season, size: 19)
+                                .padding(.top, 3)
                         }
 
-                        // Middle vertical column: Four Pillars (丙午年 庚子月 甲子日 己巳时)
+                        // Four Pillars (compact vertical lineSpacing so 12 chars fit cleanly inside 220pt)
                         VerticalChineseText(
                             model.fourPillarsCompact,
-                            font: SiShiTheme.songFont(size: 14.5, weight: .regular),
+                            font: SiShiTheme.songFont(size: 13, weight: .regular),
                             color: SiShiTheme.inkSecondary,
-                            lineSpacing: 1.2
-                        )
-                        .padding(.top, 4)
-
-                        // Rightmost vertical column: Lunar Date (冬月初八)
-                        VerticalChineseText(
-                            model.lunarDateString,
-                            font: SiShiTheme.songFont(size: 26, weight: .regular),
-                            color: SiShiTheme.inkPrimary,
-                            lineSpacing: 3
+                            lineSpacing: 0.5
                         )
                         .padding(.top, 2)
+
+                        // Lunar Date
+                        VerticalChineseText(
+                            model.lunarDateString,
+                            font: SiShiTheme.songFont(size: 24, weight: .regular),
+                            color: SiShiTheme.inkPrimary,
+                            lineSpacing: 2.5
+                        )
+                        .padding(.top, 1)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, 8)
+                    .padding(.leading, 6)
                 }
-                .padding(.vertical, 34)
-                .padding(.horizontal, 24)
+                .padding(.vertical, 26)
+                .padding(.horizontal, 22)
 
-                // Middle-Bottom Hairline Divider
                 Rectangle()
                     .fill(SiShiTheme.hairline)
                     .frame(height: 0.6)
                     .padding(.horizontal, 28)
 
                 // 3. Bottom Poetic Section
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     Text(model.poem.line1)
-                        .font(SiShiTheme.songFont(size: 24, weight: .regular))
+                        .font(SiShiTheme.songFont(size: 22, weight: .regular))
                         .tracking(2)
                         .foregroundStyle(SiShiTheme.inkPrimary)
 
                     Text(model.poem.line2)
-                        .font(SiShiTheme.songFont(size: 24, weight: .regular))
+                        .font(SiShiTheme.songFont(size: 22, weight: .regular))
                         .tracking(2)
                         .foregroundStyle(SiShiTheme.inkPrimary)
 
                     Text(model.poem.attribution)
-                        .font(SiShiTheme.songFont(size: 13.5, weight: .regular))
+                        .font(SiShiTheme.songFont(size: 13, weight: .regular))
                         .tracking(1.2)
                         .foregroundStyle(SiShiTheme.inkMuted)
-                        .padding(.top, 4)
+                        .padding(.top, 3)
                 }
-                .padding(.top, 38)
+                .padding(.top, 28)
 
                 Spacer()
 
-                // 4. Bottom Whisper Hint & Expandable Bottom-Right Capsule Menu
+                // 4. Bottom Whisper Hint & Expandable Capsule Menu
                 ZStack {
                     Text("— 左右滑动 翻阅四时 —")
-                        .font(SiShiTheme.songFont(size: 11.5, weight: .regular))
+                        .font(SiShiTheme.songFont(size: 11, weight: .regular))
                         .tracking(1.5)
                         .foregroundStyle(SiShiTheme.inkMuted.opacity(0.85))
 
@@ -216,7 +222,7 @@ struct CalendarPageView: View {
                     }
                     .padding(.horizontal, 24)
                 }
-                .padding(.bottom, 16)
+                .padding(.bottom, 8)
             }
         }
     }

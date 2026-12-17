@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Native iOS physical book-page-curl container wrapping UIPageViewController(.pageCurl).
 struct BookPageCurlView: UIViewControllerRepresentable {
     @Binding var currentDate: Date
     @Binding var navigationTrigger: UUID
@@ -33,12 +32,7 @@ struct BookPageCurlView: UIViewControllerRepresentable {
         if context.coordinator.lastTrigger != navigationTrigger {
             context.coordinator.lastTrigger = navigationTrigger
             let currentDisplayed = (uiViewController.viewControllers?.first as? DateHostingController)?.pageDate
-            let direction: UIPageViewController.NavigationDirection
-            if let displayed = currentDisplayed, currentDate < displayed {
-                direction = .reverse
-            } else {
-                direction = .forward
-            }
+            let direction: UIPageViewController.NavigationDirection = (currentDisplayed != nil && currentDate < currentDisplayed!) ? .reverse : .forward
             let targetVC = context.coordinator.hostingController(for: currentDate)
             uiViewController.setViewControllers([targetVC], direction: direction, animated: true)
         }
@@ -77,38 +71,20 @@ struct BookPageCurlView: UIViewControllerRepresentable {
             return DateHostingController(date: normalized, rootView: pageView)
         }
 
-        func pageViewController(
-            _ pageViewController: UIPageViewController,
-            viewControllerBefore viewController: UIViewController
-        ) -> UIViewController? {
+        func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController) -> UIViewController? {
             guard let vc = viewController as? DateHostingController,
-                  let prevDate = calendar.date(byAdding: .day, value: -1, to: vc.pageDate) else {
-                return nil
-            }
+                  let prevDate = calendar.date(byAdding: .day, value: -1, to: vc.pageDate) else { return nil }
             return hostingController(for: prevDate)
         }
 
-        func pageViewController(
-            _ pageViewController: UIPageViewController,
-            viewControllerAfter viewController: UIViewController
-        ) -> UIViewController? {
+        func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController) -> UIViewController? {
             guard let vc = viewController as? DateHostingController,
-                  let nextDate = calendar.date(byAdding: .day, value: 1, to: vc.pageDate) else {
-                return nil
-            }
+                  let nextDate = calendar.date(byAdding: .day, value: 1, to: vc.pageDate) else { return nil }
             return hostingController(for: nextDate)
         }
 
-        func pageViewController(
-            _ pageViewController: UIPageViewController,
-            didFinishAnimating finished: Bool,
-            previousViewControllers: [UIViewController],
-            transitionCompleted completed: Bool
-        ) {
-            guard completed,
-                  let currentVC = pageViewController.viewControllers?.first as? DateHostingController else {
-                return
-            }
+        func pageViewController(_ pageViewController: UIPageViewController, didFinishAnimating finished: Bool, previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            guard completed, let currentVC = pageViewController.viewControllers?.first as? DateHostingController else { return }
             parent.currentDate = currentVC.pageDate
         }
     }

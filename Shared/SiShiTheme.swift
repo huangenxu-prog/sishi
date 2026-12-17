@@ -1,42 +1,46 @@
 import SwiftUI
+import UIKit
 
 public enum SiShiTheme {
-    // Cool-toned celadon-mist xuan paper palette (strictly light mode, cool minimalist)
     public static let paperBase      = Color(red: 0.929, green: 0.941, blue: 0.937) // #EDF0EF
     public static let paperHighlight = Color(red: 0.953, green: 0.961, blue: 0.957) // #F3F5F4
-    public static let inkPrimary     = Color(red: 0.094, green: 0.110, blue: 0.118) // #181C1E Pine-soot ink
-    public static let inkSecondary   = Color(red: 0.302, green: 0.341, blue: 0.353) // #4D575A Slate ink
-    public static let inkMuted       = Color(red: 0.510, green: 0.549, blue: 0.561) // #828C8F Mist ink
+    public static let inkPrimary     = Color(red: 0.094, green: 0.110, blue: 0.118) // #181C1E
+    public static let inkSecondary   = Color(red: 0.302, green: 0.341, blue: 0.353) // #4D575A
+    public static let inkMuted       = Color(red: 0.510, green: 0.549, blue: 0.561) // #828C8F
     public static let hairline       = Color(red: 0.720, green: 0.755, blue: 0.765).opacity(0.65)
-    public static let vermilionSeal  = Color(red: 0.678, green: 0.220, blue: 0.196) // #AD3832 Restrained seal red
+    public static let vermilionSeal  = Color(red: 0.678, green: 0.220, blue: 0.196) // #AD3832
 
     public static func serifFont(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .serif)
     }
 
+    /// Uses real iOS built-in Songti SC PostScript names (STSongti-SC-Regular / Light / Bold)
     public static func songFont(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        // Songti SC is built into iOS; gracefully falls back to system serif if needed
-        let name: String
+        let candidates: [String]
         switch weight {
         case .bold, .semibold, .heavy:
-            name = "Songti SC Bold"
+            candidates = ["STSongti-SC-Bold", "SongtiSC-Bold", "STSong"]
         case .light, .thin, .ultraLight:
-            name = "Songti SC Light"
+            candidates = ["STSongti-SC-Light", "SongtiSC-Light", "STSong"]
         default:
-            name = "Songti SC Regular"
+            candidates = ["STSongti-SC-Regular", "SongtiSC-Regular", "STSong"]
         }
-        return Font.custom(name, size: size)
+        for name in candidates {
+            if UIFont(name: name, size: size) != nil {
+                return Font.custom(name, size: size)
+            }
+        }
+        return .system(size: size, weight: weight, design: .serif)
     }
 }
 
-/// Renders Chinese text strictly vertically (one character per row, preserving spaces)
 public struct VerticalChineseText: View {
     public let text: String
     public let font: Font
     public let color: Color
     public let lineSpacing: CGFloat
 
-    public init(_ text: String, font: Font, color: Color, lineSpacing: CGFloat = 2) {
+    public init(_ text: String, font: Font, color: Color, lineSpacing: CGFloat = 1.5) {
         self.text = text
         self.font = font
         self.color = color
@@ -47,7 +51,7 @@ public struct VerticalChineseText: View {
         VStack(spacing: lineSpacing) {
             ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
                 if ch == " " {
-                    Spacer().frame(height: 6)
+                    Spacer().frame(height: 5)
                 } else {
                     Text(String(ch))
                         .font(font)
@@ -58,7 +62,6 @@ public struct VerticalChineseText: View {
     }
 }
 
-/// Restrained Vermilion Square Seal ("春" / "夏" / "秋" / "冬")
 public struct SeasonSealView: View {
     public let season: SiShiSeason
     public var size: CGFloat = 20
@@ -83,7 +86,6 @@ public struct SeasonSealView: View {
     }
 }
 
-/// Subtle Xuan paper background with procedural mineral fiber grain
 public struct XuanPaperBackground: View {
     public init() {}
 
@@ -95,19 +97,18 @@ public struct XuanPaperBackground: View {
                 endPoint: .bottom
             )
             Canvas { context, size in
-                // Deterministic delicate paper grain specks
                 var seed: UInt64 = 0x5151_2026
                 func nextRand() -> Double {
                     seed = seed &* 6364136223846793005 &+ 1442695040888963407
                     return Double((seed >> 33) & 0xFFFF) / 65535.0
                 }
-                let count = min(420, Int((size.width * size.height) / 900))
+                let count = min(400, Int((size.width * size.height) / 950))
                 for _ in 0..<count {
                     let x = nextRand() * size.width
                     let y = nextRand() * size.height
-                    let w = 0.8 + nextRand() * 2.2
+                    let w = 0.8 + nextRand() * 2.0
                     let h = 0.6 + nextRand() * 0.8
-                    let opacity = 0.015 + nextRand() * 0.025
+                    let opacity = 0.014 + nextRand() * 0.022
                     context.fill(
                         Path(CGRect(x: x, y: y, width: w, height: h)),
                         with: .color(SiShiTheme.inkSecondary.opacity(opacity))
