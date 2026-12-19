@@ -34,8 +34,6 @@ final class WeatherViewModel: NSObject, ObservableObject, CLLocationManagerDeleg
     func start() async {
         guard !settings.key.isEmpty else { return }
         WeatherStorage.save(settings)
-        if let cached = snapshot { WeatherStorage.save(cached) }
-        reloadWeatherWidgets()
         if settings.automatic { locate() }
         if settings.place != nil { await refresh() }
     }

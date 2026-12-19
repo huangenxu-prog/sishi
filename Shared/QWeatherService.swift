@@ -72,7 +72,14 @@ struct WeatherSnapshot: Codable, Sendable {
     var attributions: [String] {
         Array(Set([current.metadata, hourly.metadata, daily.metadata].compactMap { $0 }.flatMap { $0.attributions ?? [] })).sorted()
     }
-    var stale: Bool { Date().timeIntervalSince(fetchedAt) > 3600 }
+    func isStale(at date: Date) -> Bool {
+        let observedAt = WeatherFormat.date(current.validTime) ?? fetchedAt
+        return date.timeIntervalSince(observedAt) > 3600 || date.timeIntervalSince(fetchedAt) > 3600
+    }
+    var stale: Bool { isStale(at: Date()) }
+    func isReusable(at date: Date, maxAge: TimeInterval) -> Bool {
+        !isStale(at: date) && date.timeIntervalSince(fetchedAt) < maxAge
+    }
 }
 struct WeatherSettings: Codable, Sendable {
     var key = ""
@@ -185,8 +192,26 @@ actor QWeatherService {
         return value.location ?? []
     }
 
+    // The widget uses current conditions even when either forecast endpoint is unavailable.
+    // Partial results stay in widget-local storage; they never replace the app's full forecast.
+    func widgetWeather(place: WeatherPlace, key: String, fallback: WeatherSnapshot?) async throws -> WeatherSnapshot {
+        guard let coordinates = place.coordinates else { throw WeatherFailure.missingPlace }
+        let query = [URLQueryItem(name: "lang", value: "zh"), URLQueryItem(name: "localTime", value: "true")]
+        let now: WeatherCurrent = try await request("/weather/v1/current/"+coordinates, query: query, key: key)
+        let previousDays = fallback?.place.id == place.id ? fallback?.daily : nil
+        let today = String(now.validTime.prefix(10))
+        let usableDays = previousDays?.days.filter { String($0.forecastStartTime.prefix(10)) >= today } ?? []
+        let daily: WeatherDays
+        if previousDays?.days.first.map({ String($0.forecastStartTime.prefix(10)) }) != today {
+            daily = (try? await request("/weather/v1/daily/"+coordinates, query: query + [.init(name: "days", value: "7")], key: key)) ?? .init(metadata: previousDays?.metadata, days: usableDays)
+        } else {
+            daily = .init(metadata: previousDays?.metadata, days: usableDays)
+        }
+        return WeatherSnapshot(place: place, current: now, hourly: .init(metadata: nil, hours: []), daily: daily, fetchedAt: Date())
+    }
+
     func weather(place: WeatherPlace, key: String, force: Bool = false) async throws -> WeatherSnapshot {
-        if !force, let saved = WeatherStorage.cached(place), Date().timeIntervalSince(saved.fetchedAt) < 1800 { return saved }
+        if !force, let saved = WeatherStorage.cached(place), saved.isReusable(at: Date(), maxAge: 1800) { return saved }
         guard let coordinates = place.coordinates else { throw WeatherFailure.missingPlace }
         let id = place.id
         if let task = inFlight[id] { return try await task.value }

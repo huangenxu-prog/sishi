@@ -113,7 +113,7 @@ private struct WeatherWidgetPanel: View {
                         .foregroundStyle(SiShiTheme.inkSecondary)
                 }
                 Spacer(minLength: 1)
-                Text((entry.message.map { $0 + " · " } ?? (s.stale ? "缓存 · " : "")) + "和风天气 " + WeatherFormat.hour(s.current.validTime))
+                Text((s.isStale(at: entry.date) || entry.message == "缓存" ? "缓存 · " : "") + "和风天气 " + WeatherFormat.hour(s.current.validTime))
                     .font(SiShiTheme.songFont(size: 8)).lineLimit(1).minimumScaleFactor(0.65)
                     .foregroundStyle(SiShiTheme.inkMuted)
                 ForEach(s.attributions.filter { URL(string: $0)?.scheme != "https" }, id: \.self) {
@@ -235,53 +235,75 @@ private final class WidgetLocationRequest: NSObject, CLLocationManagerDelegate {
 }
 
 struct LiveWeatherProvider: TimelineProvider {
-    private func cachedEntry() -> WeatherWidgetEntry {
-        let settings = WeatherStorage.settings()
-        let place = WeatherStorage.personalPlace() ?? settings.place
-        let cached = WeatherStorage.cached(place)
-        return .init(date: Date(), snapshot: cached, message: cached == nil ? "等待天气更新" : nil)
+    private static let cacheKey = "weather.liveWidget.snapshot"
+    private func cached(_ place: WeatherPlace?) -> WeatherSnapshot? {
+        guard let place else { return nil }
+        let own = UserDefaults.standard.data(forKey: Self.cacheKey).flatMap {
+            try? JSONDecoder().decode(WeatherSnapshot.self, from: $0)
+        }
+        let matches = [WeatherStorage.cached(place), own].compactMap { $0 }.filter { $0.place.id == place.id }
+        return matches.max {
+            let lhs = WeatherFormat.date($0.current.validTime) ?? $0.fetchedAt
+            let rhs = WeatherFormat.date($1.current.validTime) ?? $1.fetchedAt
+            return lhs == rhs ? $0.fetchedAt < $1.fetchedAt : lhs < rhs
+        }
     }
     func placeholder(in context: Context) -> WeatherWidgetEntry {
         .init(date: Date(), snapshot: nil, message: "等待天气更新")
     }
     func getSnapshot(in context: Context, completion: @escaping (WeatherWidgetEntry) -> Void) {
-        completion(cachedEntry())
+        let settings = WeatherStorage.settings()
+        let saved = cached(settings.place ?? WeatherStorage.personalPlace())
+        completion(.init(date: Date(), snapshot: saved, message: saved == nil ? "等待天气更新" : nil))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeatherWidgetEntry>) -> Void) {
         let settings = WeatherStorage.settings()
-        let entry = cachedEntry()
-        guard !settings.key.isEmpty else {
-            completion(makeTimeline(entry, retry: true))
-            return
-        }
         Task {
-            let locationRequest = await WidgetLocationRequest()
-            let location = await locationRequest.locate()
-            var place = WeatherStorage.personalPlace() ?? settings.place
-            var message: String? = "上次位置"
-            if let location {
-                let coordinate = location.coordinate
-                let query = String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), coordinate.longitude, coordinate.latitude)
-                if let resolved = try? await QWeatherService.shared.lookup(query, key: settings.key).first {
-                    place = resolved
-                    WeatherStorage.savePersonalPlace(resolved)
-                    message = nil
-                }
-            }
-            if place == nil, !BundledWeatherCredential.defaultCity.isEmpty {
-                place = try? await QWeatherService.shared.lookup(BundledWeatherCredential.defaultCity, key: settings.key).first
-                message = "预设"
-            }
-            guard let place else {
-                completion(makeTimeline(.init(date: Date(), snapshot: nil, message: "请允许定位"), retry: true))
+            let started = Date()
+            let shared = WeatherStorage.cached(settings.place)
+            if WeatherStorage.sharedAvailable, let shared, shared.isReusable(at: started, maxAge: 900) {
+                completion(makeTimeline(.init(date: started, snapshot: shared, message: nil), retry: false))
                 return
             }
+
+            var place = settings.place ?? WeatherStorage.personalPlace()
+            if settings.automatic || place == nil {
+                let locationRequest = await WidgetLocationRequest()
+                if let location = await locationRequest.locate(), !settings.key.isEmpty {
+                    let coordinate = location.coordinate
+                    let query = String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), coordinate.longitude, coordinate.latitude)
+                    if let resolved = try? await QWeatherService.shared.lookup(query, key: settings.key).first {
+                        place = resolved
+                        WeatherStorage.savePersonalPlace(resolved)
+                    }
+                }
+            }
+            if place == nil, !BundledWeatherCredential.defaultCity.isEmpty, !settings.key.isEmpty {
+                place = try? await QWeatherService.shared.lookup(BundledWeatherCredential.defaultCity, key: settings.key).first
+                if let place { WeatherStorage.savePersonalPlace(place) }
+            }
+            guard let place, !settings.key.isEmpty else {
+                completion(makeTimeline(.init(date: Date(), snapshot: cached(place),
+                    message: settings.key.isEmpty ? "打开四时配置" : "请允许定位"), retry: true))
+                return
+            }
+            let previous = cached(place)
             do {
-                let result = try await QWeatherService.shared.weather(place: place, key: settings.key)
-                completion(makeTimeline(.init(date: Date(), snapshot: result, message: message), retry: false))
+                let result = try await QWeatherService.shared.widgetWeather(place: place, key: settings.key, fallback: previous)
+                if let previous,
+                   let oldTime = WeatherFormat.date(previous.current.validTime),
+                   let newTime = WeatherFormat.date(result.current.validTime), newTime < oldTime {
+                    completion(makeTimeline(.init(date: Date(), snapshot: previous, message: "缓存"), retry: true))
+                    return
+                }
+                if let data = try? JSONEncoder().encode(result) {
+                    UserDefaults.standard.set(data, forKey: Self.cacheKey)
+                }
+                let date = Date()
+                completion(makeTimeline(.init(date: date, snapshot: result, message: nil), retry: result.isStale(at: date)))
             } catch {
-                let cached = WeatherStorage.cached(place)
-                completion(makeTimeline(.init(date: Date(), snapshot: cached, message: cached == nil ? "天气暂不可用" : "缓存"), retry: true))
+                completion(makeTimeline(.init(date: Date(), snapshot: previous,
+                    message: previous == nil ? "天气暂不可用" : "缓存"), retry: true))
             }
         }
     }

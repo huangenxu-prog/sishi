@@ -27,6 +27,11 @@ jobs:
           swiftc Shared/ChineseCalendarEngine.swift Shared/PoemLibrary.swift Shared/SeasonalPoems.swift Shared/SummerPoems.swift Tests/PoetryRegression.swift -o /tmp/sishi-poetry-test
           /tmp/sishi-poetry-test
 
+      - name: Validate weather freshness
+        run: |
+          swiftc Shared/BundledWeatherCredential.swift Shared/QWeatherService.swift Tests/WeatherFreshnessRegression.swift -o /tmp/sishi-weather-test
+          /tmp/sishi-weather-test
+
       - name: Generate Xcode Project
         run: xcodegen generate
 
